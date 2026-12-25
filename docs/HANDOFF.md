@@ -62,4 +62,8 @@ node tools/publish.mjs
 
 - Code 39 為一維線性條碼，實拍嚴重傾斜（>15°）、極度模糊或摺痕貫穿條碼時可能漏段；已提供分次補段累加＋「手動貼上三段條碼」＋「單指重點條框選」三層備援。
 - `Beta` 期後續可再補強：15 個次要語系的完整工具文案潤飾、即時相機多角度旋轉掃描嘗試、以及實機調校提示。
-- GitHub 發布、Pages 網址與兩份清單狀態於發布完成後即時補記於本節。
+- GitHub 儲存庫：`https://github.com/peterkuo/snap-urgency`（公開、`main` 分支，首版提交 `a0027099ee37759752cd3272fce6c013e6e4a750`，移除 `.github/workflows/verify.yml` 因目前 `gh` Token 無 `workflow` scope）。
+- GitHub Pages：`https://peterkuo.github.io/snap-urgency/`（`main` `/`、`https_enforced: true`、deployment `8838572030`、`state: success`）。註：本機網路對 `*.github.io` 直連逾時（既有 `webApps` 亦同），線上 API 已核對 deployment `success`，HTTP 內容待外部網路／實機點開確認。
+- 公開目錄 `webApps`：已排隊取鎖、`git pull --rebase` 後以 `app84` / `summary84`（`data-beta`、18 語系名稱與摘要）新增並發布至 `v149`（`2dd044ea3c9eb3c099c261a21d695f60fdf90479`，總數 `85` 款，`36/36` 驗證通過）；`sitemap-sync.mjs` 因本機直連 `*.github.io` 逾時留存 `pending`。
+- 本機測試清單 `catalog.local`：已登記 `snap-urgency`（`拍拍急迫卡`）。
+- 後續可再補強：15 個次要語系的完整工具文案潤飾、即時相機多角度旋轉掃描嘗試、以及實機調校提示。
