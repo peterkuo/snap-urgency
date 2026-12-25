@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="SnapUrgency — Turn paper deadlines and Taiwan 3-segment bill barcodes into urgent shutters, .ics calendar alarms, and swipe-to-shred cards. 100% local, zero uploads.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="SnapUrgency">
+  <meta property="og:description" content="Urgent red/amber/blue shutters, local Code 39 bill scanner, one-tap .ics calendar alarms, and 14-day auto-shredding sandbox. Zero uploads.">
+  <title>SnapUrgency</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./barcode39.js"></script>
+  <script defer src="./ics.js"></script>
+  <script defer src="./db.js"></script>
+  <script defer src="./demo-bills.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <div id="errorBanner" class="error-banner" role="alert" hidden>
+    <span data-text="errorTitle">Something went wrong</span>
+    <button id="errorReload" type="button" data-text="errorReload">Reload app</button>
+  </div>
+
+  <main>
+    <header class="topbar">
+      <div class="brand">
+        <strong id="appTitle">SnapUrgency</strong>
+        <span class="meta-line" dir="ltr">
+          <small id="version">v001 · Beta</small>
+          <span class="byline">by TaiOne</span>
+        </span>
+      </div>
+      <div class="top-controls">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <section class="stage-panel" aria-label="Capture stage">
+        <div class="stage-frame">
+          <video id="cameraVideo" playsinline muted autoplay hidden></video>
+          <canvas id="stageCanvas" width="800" height="500"></canvas>
+          <div class="scan-reticle" aria-hidden="true"></div>
+          <span id="modeBadge" class="mode-badge" data-text="modeDemo">Demo mode</span>
+          <div id="scanOverlay" class="scan-overlay" hidden>
+            <div class="seg-pills" dir="ltr">
+              <span id="segPill1" class="seg-pill" data-text="segBadge1">S1</span>
+              <span id="segPill2" class="seg-pill" data-text="segBadge2">S2</span>
+              <span id="segPill3" class="seg-pill" data-text="segBadge3">S3</span>
+            </div>
+            <span id="scanSummary" class="scan-summary"></span>
+          </div>
+        </div>
+
+        <p id="stageHint" class="stage-hint" data-text="scanHint">Point at a Taiwan 3-segment Code 39 bill barcode or snap any paper slip.</p>
+
+        <div class="stage-actions">
+          <button id="btnCamera" type="button" class="chip-btn primary-chip" data-text="btnCamera">Open camera</button>
+          <button id="btnScan" type="button" class="chip-btn" data-text="btnScan">Scan barcode</button>
+          <label class="chip-btn file-chip" for="photoInput">
+            <span data-text="btnUpload">Import photo</span>
+            <input id="photoInput" type="file" accept="image/*" capture="environment">
+          </label>
+        </div>
+
+        <div id="sampleBar" class="sample-bar" role="group" aria-label="Demo samples">
+          <button type="button" class="sample-chip active" data-sample="electric" data-text="sampleElectric">Electricity</button>
+          <button type="button" class="sample-chip" data-sample="card" data-text="sampleCard">Credit card</button>
+          <button type="button" class="sample-chip" data-sample="parking" data-text="sampleParking">Parking fee</button>
+          <button type="button" class="sample-chip" data-sample="slip" data-text="sampleSlip">Expiry slip</button>
+        </div>
+
+        <div class="shutter-row" role="group" aria-label="Urgency shutters">
+          <button id="shutterToday" type="button" class="shutter shutter-today" data-urgency="today">
+            <span class="shutter-dot" aria-hidden="true"></span>
+            <strong data-text="shutterToday">Urgent Today</strong>
+            <small data-text="shutterTodaySub">Due today</small>
+          </button>
+          <button id="shutterSoon" type="button" class="shutter shutter-soon" data-urgency="soon">
+            <span class="shutter-dot" aria-hidden="true"></span>
+            <strong data-text="shutterSoon">Within 3 Days</strong>
+            <small data-text="shutterSoonSub">Due in 3d</small>
+          </button>
+          <button id="shutterWeek" type="button" class="shutter shutter-week" data-urgency="week">
+            <span class="shutter-dot" aria-hidden="true"></span>
+            <strong data-text="shutterWeek">This Week</strong>
+            <small data-text="shutterWeekSub">Due in 7d</small>
+          </button>
+        </div>
+      </section>
+
+      <section class="tray-panel" aria-labelledby="trayHeading">
+        <div class="tray-head">
+          <h2 id="trayHeading" data-text="trayTitle">Urgency Tray</h2>
+          <div class="tray-stats">
+            <span class="shred-stat"><span data-text="shreddedCount">Shredded</span> <bdi id="shredCount" dir="ltr">0</bdi></span>
+            <button id="btnExportAll" type="button" class="ghost-btn" data-text="exportAll" disabled>Export all .ics</button>
+          </div>
+        </div>
+
+        <div id="memoryBanner" class="memory-banner" role="status" hidden data-text="memoryWarning"></div>
+
+        <div class="filter-tabs" role="tablist" aria-label="Urgency filter">
+          <button type="button" class="filter-tab active" data-filter="all" role="tab" aria-selected="true"><span data-text="filterAll">All</span> <bdi id="cntAll" dir="ltr">0</bdi></button>
+          <button type="button" class="filter-tab" data-filter="today" role="tab" aria-selected="false"><span class="dot red" aria-hidden="true"></span><span data-text="filterToday">Today</span> <bdi id="cntToday" dir="ltr">0</bdi></button>
+          <button type="button" class="filter-tab" data-filter="soon" role="tab" aria-selected="false"><span class="dot amber" aria-hidden="true"></span><span data-text="filterSoon">3 Days</span> <bdi id="cntSoon" dir="ltr">0</bdi></button>
+          <button type="button" class="filter-tab" data-filter="week" role="tab" aria-selected="false"><span class="dot blue" aria-hidden="true"></span><span data-text="filterWeek">Week</span> <bdi id="cntWeek" dir="ltr">0</bdi></button>
+        </div>
+
+        <ul id="cardList" class="card-list" aria-live="polite"></ul>
+
+        <div id="emptyState" class="empty-state">
+          <strong data-text="emptyTitle">Tray is clear</strong>
+          <p data-text="emptyBody">Tap a red, amber, or blue shutter button to trap a paper deadline. Nothing enters your Photos album.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="editorDialog" class="sheet-dialog" aria-labelledby="editorHeading">
+    <form method="dialog" class="dialog-head">
+      <h2 id="editorHeading" data-text="editorTitle">Focus Strip &amp; Alarm</h2>
+      <button id="editorClose" type="button" aria-label="Close">×</button>
+    </form>
+
+    <div class="crop-stage">
+      <canvas id="cropCanvas" width="800" height="500"></canvas>
+    </div>
+    <p class="field-hint" data-text="cropHint">Drag inside the box or its corner handle to keep only the key line (no OCR needed).</p>
+
+    <div class="preview-strip-wrap">
+      <span class="field-label" data-text="stripPreviewLabel">Saved focus strip</span>
+      <canvas id="stripPreview" width="480" height="120"></canvas>
+    </div>
+
+    <div class="urgency-picker" role="group" aria-label="Urgency">
+      <button type="button" class="urg-opt" data-edit-urgency="today"><span class="dot red" aria-hidden="true"></span><span data-text="shutterToday">Urgent Today</span></button>
+      <button type="button" class="urg-opt" data-edit-urgency="soon"><span class="dot amber" aria-hidden="true"></span><span data-text="shutterSoon">Within 3 Days</span></button>
+      <button type="button" class="urg-opt" data-edit-urgency="week"><span class="dot blue" aria-hidden="true"></span><span data-text="shutterWeek">This Week</span></button>
+    </div>
+
+    <div class="form-grid">
+      <label class="field wide">
+        <span data-text="fieldTitle">Title</span>
+        <input id="editTitle" type="text" maxlength="80" autocomplete="off">
+      </label>
+      <label class="field">
+        <span data-text="fieldAmount">Amount (NT$)</span>
+        <input id="editAmount" type="number" min="0" step="1" inputmode="numeric">
+      </label>
+      <label class="field">
+        <span data-text="fieldDueDate">Due date</span>
+        <input id="editDate" type="date">
+      </label>
+      <label class="field">
+        <span data-text="fieldDueTime">Time</span>
+        <input id="editTime" type="time">
+      </label>
+      <label class="field">
+        <span data-text="fieldAlarm">Calendar alarm (VALARM)</span>
+        <select id="editAlarm">
+          <option value="0" data-text="alarm0">At deadline</option>
+          <option value="30" data-text="alarm30">30 min before</option>
+          <option value="60" data-text="alarm60" selected>1 hour before</option>
+          <option value="1440" data-text="alarm1440">1 day before</option>
+        </select>
+      </label>
+    </div>
+
+    <details class="manual-bc">
+      <summary data-text="manualBarcode">Paste or type barcode segments (optional)</summary>
+      <textarea id="manualBarcodeInput" rows="3" dir="ltr" placeholder="One Code 39 segment per line (9 / 16 / 15 chars)"></textarea>
+      <button id="btnParseBarcode" type="button" class="chip-btn" data-text="btnParseBarcode">Parse codes</button>
+    </details>
+
+    <div class="editor-actions">
+      <button id="btnCancelEdit" type="button" class="chip-btn" data-text="btnCancel">Cancel</button>
+      <button id="btnSaveOnly" type="button" class="chip-btn" data-text="btnSaveOnly">Save to tray</button>
+      <button id="btnSaveICS" type="button" class="chip-btn primary-action" data-text="btnSaveICS">Save &amp; export .ics</button>
+    </div>
+  </dialog>
+
+  <dialog id="helpDialog" class="sheet-dialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <button id="shareTool" type="button" class="share-top-btn" data-text="shareTool">Share this tool</button>
+
+    <div class="help-section">
+      <h3 data-text="helpH1">1. Urgency is the shutter</h3>
+      <p data-rich="helpP1"></p>
+      <h3 data-text="helpH2">2. Code 39 &amp; focus strip (zero OCR)</h3>
+      <p data-rich="helpP2"></p>
+      <h3 data-text="helpH3">3. Native .ics alarm handoff</h3>
+      <p data-rich="helpP3"></p>
+      <h3 data-text="helpH4">4. Local sandbox &amp; 14-day auto-shred</h3>
+      <p data-rich="helpP4"></p>
+    </div>
+
+    <div class="pref-box">
+      <h3 data-text="prefTitle">Preferences &amp; Privacy</h3>
+      <label class="toggle-row">
+        <input id="prefSound" type="checkbox">
+        <span data-text="prefSound">Subtle shredder sound (click only)</span>
+      </label>
+      <button id="btnClearAll" type="button" class="danger-btn" data-text="btnClearAll">Shred all cards now</button>
+    </div>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="snap-urgency.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+    <footer>
+      <p data-text="author"></p>
+      <p><a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a></p>
+      <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+    </footer>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+    <span id="toastMsg"></span>
+    <button id="toastUndo" type="button" data-text="btnUndo" hidden>Undo</button>
+  </div>
+</body>
+</html>

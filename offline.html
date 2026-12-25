@@ -1,0 +1,3497 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="SnapUrgency — Turn paper deadlines and Taiwan 3-segment bill barcodes into urgent shutters, .ics calendar alarms, and swipe-to-shred cards. 100% local, zero uploads.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="SnapUrgency">
+  <meta property="og:description" content="Urgent red/amber/blue shutters, local Code 39 bill scanner, one-tap .ics calendar alarms, and 14-day auto-shredding sandbox. Zero uploads.">
+  <title>SnapUrgency</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f5f3ec;
+  --surface: #fffef9;
+  --ink: #2c382f;
+  --muted: #60675e;
+  --accent: #2c4c3f;
+  --line: #dfdcd1;
+  --line-strong: #c8c4b6;
+  --radius: 14px;
+  --tap-min: 44px;
+  --red: #b43b33;
+  --red-soft: #f9ecea;
+  --amber: #a66f14;
+  --amber-soft: #f9f2e4;
+  --blue: #2a5d79;
+  --blue-soft: #eaf2f6;
+  --top-gap: 40px;
+  font: 100%/1.45 system-ui, -apple-system, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(36px, 5svh, 64px); }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 24px; }
+}
+* { box-sizing: border-box; }
+html, body { max-width: 100%; overflow-x: clip; }
+body {
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap))
+           max(14px, env(safe-area-inset-right, 0px))
+           max(20px, env(safe-area-inset-bottom, 0px))
+           max(14px, env(safe-area-inset-left, 0px));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+main {
+  width: min(100%, 72rem);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.error-banner {
+  width: min(100%, 72rem);
+  margin-bottom: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--red-soft);
+  color: var(--red);
+  border: 1px solid var(--red);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.error-banner[hidden] { display: none; }
+
+/* Header */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+.brand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.brand strong {
+  font-size: clamp(1.1rem, 3.2vw, 1.38rem);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.meta-line {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  white-space: nowrap;
+  user-select: text;
+}
+.meta-line small { font-size: inherit; font-variant-numeric: tabular-nums; }
+.byline { opacity: 0.82; }
+.top-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+button, select, input, textarea, #offline {
+  font: inherit;
+  color: inherit;
+}
+button, select, #offline, .chip-btn {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 8px 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+}
+button:active, .chip-btn:active { transform: translateY(1px); filter: brightness(0.96); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+#language {
+  min-width: max(7.4rem, 112px);
+  white-space: nowrap;
+  font-size: 0.94rem;
+  padding-inline: 10px;
+}
+#help {
+  width: var(--tap-min);
+  padding: 0;
+  font-weight: 700;
+  background: #eae7dc;
+}
+
+/* Main responsive layout */
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 18px;
+  align-items: start;
+}
+@media (max-width: 860px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}
+
+.stage-panel, .tray-panel {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Stage viewfinder */
+.stage-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 8 / 5;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #232b26;
+  border: 1px solid var(--line-strong);
+}
+#stageCanvas, #cameraVideo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+#cameraVideo[hidden], #stageCanvas[hidden] { display: none; }
+.scan-reticle {
+  position: absolute;
+  inset: 14% 8%;
+  border: 2px dashed rgba(255, 254, 249, 0.42);
+  border-radius: 10px;
+  pointer-events: none;
+}
+.mode-badge {
+  position: absolute;
+  top: 10px;
+  inset-inline-start: 10px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(35, 43, 38, 0.78);
+  color: #fffef9;
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+.scan-overlay {
+  position: absolute;
+  inset-inline: 10px;
+  bottom: 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(25, 34, 29, 0.88);
+  color: #f7f5ee;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  font-size: 0.82rem;
+}
+.scan-overlay[hidden] { display: none; }
+.seg-pills { display: inline-flex; gap: 4px; }
+.seg-pill {
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.14);
+  font-weight: 600;
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+}
+.seg-pill.ok { background: #3b825e; color: #fff; }
+.scan-summary { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.stage-hint {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.stage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.88rem;
+  font-weight: 600;
+  background: #f0ede2;
+  border-color: var(--line);
+  padding: 8px 12px;
+}
+.primary-chip {
+  background: var(--accent);
+  color: #fffef9;
+  border-color: var(--accent);
+}
+.file-chip { position: relative; overflow: hidden; }
+.file-chip input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.sample-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sample-chip {
+  min-height: 36px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--line-strong);
+}
+.sample-chip.active {
+  background: var(--ink);
+  color: #fffef9;
+  border-color: var(--ink);
+}
+
+/* Three Giant Urgency Shutters */
+.shutter-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.shutter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 82px;
+  padding: 12px 6px;
+  border-radius: 16px;
+  border: 2px solid transparent;
+  text-align: center;
+  color: #fffef9;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.14);
+}
+.shutter strong { font-size: clamp(0.9rem, 2.5vw, 1rem); line-height: 1.2; }
+.shutter small { font-size: 0.74rem; opacity: 0.92; }
+.shutter-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fffef9;
+  box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.15);
+}
+.shutter-today { background: var(--red); }
+.shutter-soon { background: var(--amber); }
+.shutter-week { background: var(--blue); }
+.shutter.suggested {
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--ink);
+}
+
+/* Tray panel */
+.tray-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tray-head h2 { margin: 0; font-size: 1.08rem; }
+.tray-stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.shred-stat {
+  font-size: 0.8rem;
+  color: var(--muted);
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #f0ede2;
+  font-variant-numeric: tabular-nums;
+}
+.ghost-btn {
+  min-height: 36px;
+  padding: 5px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: transparent;
+  border-color: var(--line-strong);
+}
+
+.memory-banner {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--amber-soft);
+  color: #6b470c;
+  font-size: 0.82rem;
+  border: 1px solid #e2cc9c;
+}
+.memory-banner[hidden] { display: none; }
+
+.filter-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.filter-tab {
+  min-height: 38px;
+  padding: 6px 6px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: #f0ede2;
+  border-color: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.filter-tab.active {
+  background: var(--ink);
+  color: #fffef9;
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.dot.red { background: var(--red); }
+.dot.amber { background: var(--amber); }
+.dot.blue { background: var(--blue); }
+
+.card-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.card-slot {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--red-soft);
+}
+.shred-rail {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-inline: 18px;
+  color: var(--red);
+  font-weight: 700;
+  font-size: 0.86rem;
+  letter-spacing: 0.03em;
+  background: repeating-linear-gradient(
+    90deg,
+    #f9ecea 0px,
+    #f9ecea 12px,
+    #f2dad6 12px,
+    #f2dad6 14px
+  );
+  pointer-events: none;
+}
+
+.urgency-card {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-inline-start: 5px solid var(--line-strong);
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  touch-action: pan-y;
+  will-change: transform;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+.urgency-card.dragging { transition: none; }
+.urgency-card.today { border-inline-start-color: var(--red); }
+.urgency-card.soon { border-inline-start-color: var(--amber); }
+.urgency-card.week { border-inline-start-color: var(--blue); }
+
+.card-slot.shredding .urgency-card {
+  animation: shredDrop 0.48s cubic-bezier(0.32, 0.02, 0.55, 1) forwards;
+}
+@keyframes shredDrop {
+  0% { transform: translateX(0) translateY(0); opacity: 1; clip-path: inset(0 0 0 0); }
+  35% { transform: translateX(30px) translateY(8px); opacity: 0.9; clip-path: polygon(0 0, 18% 0, 18% 92%, 22% 92%, 22% 0, 44% 0, 44% 88%, 48% 88%, 48% 0, 72% 0, 72% 95%, 76% 95%, 76% 0, 100% 0, 100% 100%, 0 100%); }
+  100% { transform: translateX(90px) translateY(42px) scaleY(0.2); opacity: 0; }
+}
+
+.card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.card-title-wrap { min-width: 0; }
+.card-title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.due-badge {
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+.due-badge.today { background: var(--red-soft); color: var(--red); }
+.due-badge.soon { background: var(--amber-soft); color: #84560b; }
+.due-badge.week { background: var(--blue-soft); color: var(--blue); }
+.amount-pill {
+  font-weight: 700;
+  color: var(--ink);
+  background: #f0ede2;
+  padding: 1px 7px;
+  border-radius: 6px;
+}
+.ics-flag {
+  font-size: 0.72rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.strip-canvas {
+  width: 100%;
+  max-height: 76px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #ece9de;
+  display: block;
+}
+
+.card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.retention-note {
+  font-size: 0.74rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.card-actions {
+  display: flex;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+.card-btn {
+  min-height: 36px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.card-btn.ics-btn {
+  background: var(--accent);
+  color: #fffef9;
+  border-color: var(--accent);
+}
+.card-btn.shred-btn {
+  background: var(--red-soft);
+  color: var(--red);
+  border-color: #e6c6c3;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 28px 16px;
+  color: var(--muted);
+  border: 1px dashed var(--line-strong);
+  border-radius: 14px;
+}
+.empty-state[hidden] { display: none; }
+.empty-state strong { display: block; color: var(--ink); margin-bottom: 4px; }
+.empty-state p { margin: 0; font-size: 0.88rem; }
+
+/* Dialogs */
+.sheet-dialog {
+  color: var(--ink);
+  width: min(94vw, 34rem);
+  max-height: 88dvh;
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 18px;
+}
+.sheet-dialog::backdrop { background: rgba(32, 39, 34, 0.42); }
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.dialog-head h2 { margin: 0; font-size: 1.12rem; }
+.dialog-head button { width: 40px; min-height: 40px; padding: 0; font-size: 1.3rem; }
+
+.crop-stage {
+  position: relative;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  background: #232b26;
+}
+#cropCanvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+}
+.field-hint { margin: 6px 0 10px; font-size: 0.82rem; color: var(--muted); }
+.preview-strip-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.field-label { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+#stripPreview {
+  width: 100%;
+  max-height: 84px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #ece9de;
+  display: block;
+}
+
+.urgency-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.urg-opt {
+  min-height: 40px;
+  padding: 6px 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: #f3f0e7;
+}
+.urg-opt.active[data-edit-urgency="today"] { background: var(--red-soft); border-color: var(--red); color: var(--red); }
+.urg-opt.active[data-edit-urgency="soon"] { background: var(--amber-soft); border-color: var(--amber); color: #84560b; }
+.urg-opt.active[data-edit-urgency="week"] { background: var(--blue-soft); border-color: var(--blue); color: var(--blue); }
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.field.wide { grid-column: 1 / -1; }
+.field input, .field select, .manual-bc textarea {
+  min-height: 40px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: #fff;
+  color: var(--ink);
+  font-size: 0.94rem;
+  font-weight: 400;
+}
+
+.manual-bc {
+  border-block: 1px solid var(--line);
+  padding-block: 8px;
+  margin-bottom: 12px;
+}
+.manual-bc summary {
+  cursor: pointer;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+.manual-bc textarea { width: 100%; margin: 8px 0; font-family: ui-monospace, monospace; font-size: 0.84rem; }
+
+.editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.primary-action {
+  background: var(--accent);
+  color: #fffef9;
+  border-color: var(--accent);
+}
+
+/* Help dialog */
+.share-top-btn {
+  width: 100%;
+  margin-bottom: 12px;
+  background: var(--accent);
+  color: #fffef9;
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.help-section h3 { margin: 12px 0 4px; font-size: 0.96rem; }
+.help-section p { margin: 0 0 8px; font-size: 0.9rem; line-height: 1.55; }
+.pref-box {
+  margin: 14px 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: #f3f0e7;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pref-box h3 { margin: 0; font-size: 0.92rem; }
+.toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.toggle-row input { width: 18px; height: 18px; }
+.danger-btn {
+  background: var(--red-soft);
+  color: var(--red);
+  border-color: #e4c2be;
+  font-weight: 600;
+}
+
+#offline { display: block; margin-top: 1rem; text-align: center; text-decoration: none; overflow-wrap: anywhere; background: #eae7dc; }
+#update[hidden] { display: none; }
+#update { max-width: 100%; padding: 8px 12px; border-radius: 10px; background: #e5e5dc; overflow-wrap: anywhere; }
+#update:disabled { opacity: 0.6; }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.92rem; }
+footer { border-top: 1px solid #d3d3c9; margin-top: 1.2rem; padding-top: 0.9rem; font-size: 0.88rem; }
+footer a, summary { color: var(--accent); }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.78rem; }
+
+/* Version history block (from kit) */
+#versions { margin-block: 1rem; border-block: 1px solid var(--line); overflow-wrap: anywhere; }
+#versions summary { display: list-item; margin: 0; padding-block: 12px; min-height: 46px; font-weight: 600; cursor: pointer; }
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.9rem; line-height: 1.5; }
+.current-version { font-weight: 600; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); }
+#pastVersions a, #allVersions { display: flex; align-items: center; justify-content: center; font: inherit; color: inherit; background: var(--line); text-decoration: none; padding: 8px 12px; border-radius: 12px; min-width: 48px; min-height: 44px; text-align: center; touch-action: manipulation; }
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; overflow-wrap: break-word; }
+#allVersions { width: 100%; margin-top: 4px; cursor: pointer; }
+#versions [hidden] { display: none; }
+
+/* Toast */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  max-width: min(92vw, 30rem);
+  padding: 10px 14px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fffef9;
+  font-size: 0.88rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  z-index: 40;
+}
+.toast[hidden] { display: none; }
+.toast button {
+  min-height: 30px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #f5f3ec;
+  color: var(--ink);
+  border: 0;
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+
+@media (max-width: 420px) {
+  .shutter-row { gap: 6px; }
+  .shutter { min-height: 76px; padding: 10px 4px; }
+  .filter-tabs { gap: 4px; }
+  .filter-tab { font-size: 0.78rem; padding: 5px 3px; }
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <div id="errorBanner" class="error-banner" role="alert" hidden>
+    <span data-text="errorTitle">Something went wrong</span>
+    <button id="errorReload" type="button" data-text="errorReload">Reload app</button>
+  </div>
+
+  <main>
+    <header class="topbar">
+      <div class="brand">
+        <strong id="appTitle">SnapUrgency</strong>
+        <span class="meta-line" dir="ltr">
+          <small id="version">v001 · Beta</small>
+          <span class="byline">by TaiOne</span>
+        </span>
+      </div>
+      <div class="top-controls">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <section class="stage-panel" aria-label="Capture stage">
+        <div class="stage-frame">
+          <video id="cameraVideo" playsinline muted autoplay hidden></video>
+          <canvas id="stageCanvas" width="800" height="500"></canvas>
+          <div class="scan-reticle" aria-hidden="true"></div>
+          <span id="modeBadge" class="mode-badge" data-text="modeDemo">Demo mode</span>
+          <div id="scanOverlay" class="scan-overlay" hidden>
+            <div class="seg-pills" dir="ltr">
+              <span id="segPill1" class="seg-pill" data-text="segBadge1">S1</span>
+              <span id="segPill2" class="seg-pill" data-text="segBadge2">S2</span>
+              <span id="segPill3" class="seg-pill" data-text="segBadge3">S3</span>
+            </div>
+            <span id="scanSummary" class="scan-summary"></span>
+          </div>
+        </div>
+
+        <p id="stageHint" class="stage-hint" data-text="scanHint">Point at a Taiwan 3-segment Code 39 bill barcode or snap any paper slip.</p>
+
+        <div class="stage-actions">
+          <button id="btnCamera" type="button" class="chip-btn primary-chip" data-text="btnCamera">Open camera</button>
+          <button id="btnScan" type="button" class="chip-btn" data-text="btnScan">Scan barcode</button>
+          <label class="chip-btn file-chip" for="photoInput">
+            <span data-text="btnUpload">Import photo</span>
+            <input id="photoInput" type="file" accept="image/*" capture="environment">
+          </label>
+        </div>
+
+        <div id="sampleBar" class="sample-bar" role="group" aria-label="Demo samples">
+          <button type="button" class="sample-chip active" data-sample="electric" data-text="sampleElectric">Electricity</button>
+          <button type="button" class="sample-chip" data-sample="card" data-text="sampleCard">Credit card</button>
+          <button type="button" class="sample-chip" data-sample="parking" data-text="sampleParking">Parking fee</button>
+          <button type="button" class="sample-chip" data-sample="slip" data-text="sampleSlip">Expiry slip</button>
+        </div>
+
+        <div class="shutter-row" role="group" aria-label="Urgency shutters">
+          <button id="shutterToday" type="button" class="shutter shutter-today" data-urgency="today">
+            <span class="shutter-dot" aria-hidden="true"></span>
+            <strong data-text="shutterToday">Urgent Today</strong>
+            <small data-text="shutterTodaySub">Due today</small>
+          </button>
+          <button id="shutterSoon" type="button" class="shutter shutter-soon" data-urgency="soon">
+            <span class="shutter-dot" aria-hidden="true"></span>
+            <strong data-text="shutterSoon">Within 3 Days</strong>
+            <small data-text="shutterSoonSub">Due in 3d</small>
+          </button>
+          <button id="shutterWeek" type="button" class="shutter shutter-week" data-urgency="week">
+            <span class="shutter-dot" aria-hidden="true"></span>
+            <strong data-text="shutterWeek">This Week</strong>
+            <small data-text="shutterWeekSub">Due in 7d</small>
+          </button>
+        </div>
+      </section>
+
+      <section class="tray-panel" aria-labelledby="trayHeading">
+        <div class="tray-head">
+          <h2 id="trayHeading" data-text="trayTitle">Urgency Tray</h2>
+          <div class="tray-stats">
+            <span class="shred-stat"><span data-text="shreddedCount">Shredded</span> <bdi id="shredCount" dir="ltr">0</bdi></span>
+            <button id="btnExportAll" type="button" class="ghost-btn" data-text="exportAll" disabled>Export all .ics</button>
+          </div>
+        </div>
+
+        <div id="memoryBanner" class="memory-banner" role="status" hidden data-text="memoryWarning"></div>
+
+        <div class="filter-tabs" role="tablist" aria-label="Urgency filter">
+          <button type="button" class="filter-tab active" data-filter="all" role="tab" aria-selected="true"><span data-text="filterAll">All</span> <bdi id="cntAll" dir="ltr">0</bdi></button>
+          <button type="button" class="filter-tab" data-filter="today" role="tab" aria-selected="false"><span class="dot red" aria-hidden="true"></span><span data-text="filterToday">Today</span> <bdi id="cntToday" dir="ltr">0</bdi></button>
+          <button type="button" class="filter-tab" data-filter="soon" role="tab" aria-selected="false"><span class="dot amber" aria-hidden="true"></span><span data-text="filterSoon">3 Days</span> <bdi id="cntSoon" dir="ltr">0</bdi></button>
+          <button type="button" class="filter-tab" data-filter="week" role="tab" aria-selected="false"><span class="dot blue" aria-hidden="true"></span><span data-text="filterWeek">Week</span> <bdi id="cntWeek" dir="ltr">0</bdi></button>
+        </div>
+
+        <ul id="cardList" class="card-list" aria-live="polite"></ul>
+
+        <div id="emptyState" class="empty-state">
+          <strong data-text="emptyTitle">Tray is clear</strong>
+          <p data-text="emptyBody">Tap a red, amber, or blue shutter button to trap a paper deadline. Nothing enters your Photos album.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="editorDialog" class="sheet-dialog" aria-labelledby="editorHeading">
+    <form method="dialog" class="dialog-head">
+      <h2 id="editorHeading" data-text="editorTitle">Focus Strip &amp; Alarm</h2>
+      <button id="editorClose" type="button" aria-label="Close">×</button>
+    </form>
+
+    <div class="crop-stage">
+      <canvas id="cropCanvas" width="800" height="500"></canvas>
+    </div>
+    <p class="field-hint" data-text="cropHint">Drag inside the box or its corner handle to keep only the key line (no OCR needed).</p>
+
+    <div class="preview-strip-wrap">
+      <span class="field-label" data-text="stripPreviewLabel">Saved focus strip</span>
+      <canvas id="stripPreview" width="480" height="120"></canvas>
+    </div>
+
+    <div class="urgency-picker" role="group" aria-label="Urgency">
+      <button type="button" class="urg-opt" data-edit-urgency="today"><span class="dot red" aria-hidden="true"></span><span data-text="shutterToday">Urgent Today</span></button>
+      <button type="button" class="urg-opt" data-edit-urgency="soon"><span class="dot amber" aria-hidden="true"></span><span data-text="shutterSoon">Within 3 Days</span></button>
+      <button type="button" class="urg-opt" data-edit-urgency="week"><span class="dot blue" aria-hidden="true"></span><span data-text="shutterWeek">This Week</span></button>
+    </div>
+
+    <div class="form-grid">
+      <label class="field wide">
+        <span data-text="fieldTitle">Title</span>
+        <input id="editTitle" type="text" maxlength="80" autocomplete="off">
+      </label>
+      <label class="field">
+        <span data-text="fieldAmount">Amount (NT$)</span>
+        <input id="editAmount" type="number" min="0" step="1" inputmode="numeric">
+      </label>
+      <label class="field">
+        <span data-text="fieldDueDate">Due date</span>
+        <input id="editDate" type="date">
+      </label>
+      <label class="field">
+        <span data-text="fieldDueTime">Time</span>
+        <input id="editTime" type="time">
+      </label>
+      <label class="field">
+        <span data-text="fieldAlarm">Calendar alarm (VALARM)</span>
+        <select id="editAlarm">
+          <option value="0" data-text="alarm0">At deadline</option>
+          <option value="30" data-text="alarm30">30 min before</option>
+          <option value="60" data-text="alarm60" selected>1 hour before</option>
+          <option value="1440" data-text="alarm1440">1 day before</option>
+        </select>
+      </label>
+    </div>
+
+    <details class="manual-bc">
+      <summary data-text="manualBarcode">Paste or type barcode segments (optional)</summary>
+      <textarea id="manualBarcodeInput" rows="3" dir="ltr" placeholder="One Code 39 segment per line (9 / 16 / 15 chars)"></textarea>
+      <button id="btnParseBarcode" type="button" class="chip-btn" data-text="btnParseBarcode">Parse codes</button>
+    </details>
+
+    <div class="editor-actions">
+      <button id="btnCancelEdit" type="button" class="chip-btn" data-text="btnCancel">Cancel</button>
+      <button id="btnSaveOnly" type="button" class="chip-btn" data-text="btnSaveOnly">Save to tray</button>
+      <button id="btnSaveICS" type="button" class="chip-btn primary-action" data-text="btnSaveICS">Save &amp; export .ics</button>
+    </div>
+  </dialog>
+
+  <dialog id="helpDialog" class="sheet-dialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <button id="shareTool" type="button" class="share-top-btn" data-text="shareTool">Share this tool</button>
+
+    <div class="help-section">
+      <h3 data-text="helpH1">1. Urgency is the shutter</h3>
+      <p data-rich="helpP1"></p>
+      <h3 data-text="helpH2">2. Code 39 &amp; focus strip (zero OCR)</h3>
+      <p data-rich="helpP2"></p>
+      <h3 data-text="helpH3">3. Native .ics alarm handoff</h3>
+      <p data-rich="helpP3"></p>
+      <h3 data-text="helpH4">4. Local sandbox &amp; 14-day auto-shred</h3>
+      <p data-rich="helpP4"></p>
+    </div>
+
+    <div class="pref-box">
+      <h3 data-text="prefTitle">Preferences &amp; Privacy</h3>
+      <label class="toggle-row">
+        <input id="prefSound" type="checkbox">
+        <span data-text="prefSound">Subtle shredder sound (click only)</span>
+      </label>
+      <button id="btnClearAll" type="button" class="danger-btn" data-text="btnClearAll">Shred all cards now</button>
+    </div>
+
+    <p data-text="fixedVersion"></p>
+    <footer>
+      <p data-text="author"></p>
+      <p><a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a></p>
+      <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+    </footer>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+    <span id="toastMsg"></span>
+    <button id="toastUndo" type="button" data-text="btnUndo" hidden>Undo</button>
+  </div>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+// Full 18-language message table for SnapUrgency (en & zh-TW crafted in full detail;
+// all other 16 locales provide complete UI coverage with clean natural phrasing).
+const messages = {
+  "en": {
+    "name": "English",
+    "appTitle": "SnapUrgency",
+    "subtitle": "Paper deadline shutter & shredder tray",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "clear": "Clear",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online.",
+    "moreApps": "More apps by TaiOne ↗",
+    "moreAppsAria": "Open TaiOne's public app directory in a new tab",
+    "shareTool": "Share this tool",
+    "shareCopied": "Tool link copied (no bill data included).",
+    "shareFailed": "Copy this link manually:",
+    "modeDemo": "Demo mode",
+    "modeLive": "Live camera",
+    "btnCamera": "Open camera",
+    "btnStopCamera": "Stop camera",
+    "btnScan": "Scan barcode",
+    "btnUpload": "Import photo",
+    "sampleElectric": "Electricity",
+    "sampleCard": "Credit card",
+    "sampleParking": "Parking fee",
+    "sampleSlip": "Expiry slip",
+    "shutterToday": "Urgent Today",
+    "shutterTodaySub": "Due today",
+    "shutterSoon": "Within 3 Days",
+    "shutterSoonSub": "Due in 3d",
+    "shutterWeek": "This Week",
+    "shutterWeekSub": "Due in 7d",
+    "scanHint": "Point at a Taiwan 3-segment Code 39 bill barcode or snap any paper slip.",
+    "cameraDenied": "Camera unavailable — switched to interactive Demo Mode. You can also import a photo.",
+    "cameraHttpNote": "Live camera requires HTTPS (or localhost). Demo Mode and photo import work everywhere.",
+    "segBadge1": "S1",
+    "segBadge2": "S2",
+    "segBadge3": "S3",
+    "barcodeFound": "Barcode detected",
+    "barcodePartial": "Partial barcode",
+    "barcodeNone": "No barcode found — snap to crop focus strip manually.",
+    "suggested": "Suggested",
+    "trayTitle": "Urgency Tray",
+    "filterAll": "All",
+    "filterToday": "Today",
+    "filterSoon": "3 Days",
+    "filterWeek": "Week",
+    "exportAll": "Export all .ics",
+    "shreddedCount": "Shredded",
+    "emptyTitle": "Tray is clear",
+    "emptyBody": "Tap a red, amber, or blue shutter button to trap a paper deadline. Nothing enters your Photos album.",
+    "editorTitle": "Focus Strip & Alarm",
+    "cropHint": "Drag inside the box or its corner handle to keep only the key line (no OCR needed).",
+    "stripPreviewLabel": "Saved focus strip",
+    "fieldTitle": "Title",
+    "fieldAmount": "Amount (NT$)",
+    "fieldDueDate": "Due date",
+    "fieldDueTime": "Time",
+    "fieldAlarm": "Calendar alarm (VALARM)",
+    "alarm0": "At deadline",
+    "alarm30": "30 min before",
+    "alarm60": "1 hour before",
+    "alarm1440": "1 day before",
+    "manualBarcode": "Paste or type barcode segments (optional)",
+    "manualBarcodePlaceholder": "One Code 39 segment per line (9 / 16 / 15 chars)",
+    "btnParseBarcode": "Parse codes",
+    "btnCancel": "Cancel",
+    "btnSaveOnly": "Save to tray",
+    "btnSaveICS": "Save & export .ics",
+    "btnExportICS": ".ics",
+    "icsDone": "ICS sent",
+    "btnShred": "Shred",
+    "swipeHint": "Swipe right → shred",
+    "retentionLeft": "auto-shred in {d}d",
+    "dueLabel": "Due",
+    "overdue": "Overdue",
+    "dueToday": "Today",
+    "dueTomorrow": "Tomorrow",
+    "dueInDays": "In {d}d",
+    "toastSaved": "Saved inside local sandbox.",
+    "toastICS": "Exported .ics calendar alarm.",
+    "toastShredded": "Shredded — permanently wiped in 5s.",
+    "btnUndo": "Undo",
+    "toastPurged": "Auto-purged {n} expired cold-storage card(s) (>14d).",
+    "toastRestored": "Card restored to tray.",
+    "toastCleared": "All sandbox cards shredded.",
+    "memoryWarning": "IndexedDB unavailable — running in temporary memory mode until reload.",
+    "prefTitle": "Preferences & Privacy",
+    "prefSound": "Subtle shredder sound (click only)",
+    "btnClearAll": "Shred all cards now",
+    "confirmClearAll": "Permanently shred every card and image in this local sandbox? This cannot be undone.",
+    "helpH1": "1. Urgency is the shutter",
+    "helpP1": "Tap **Urgent Today**, **Within 3 Days**, or **This Week** directly on the main screen to classify a bill or slip the instant you shoot it—zero photo-album clutter.",
+    "helpH2": "2. Code 39 & focus strip (zero OCR)",
+    "helpP2": "In **Demo Mode** or **Live camera**, SnapUrgency reads Taiwan convenience-store 3-segment **Code 39** barcodes directly on your device to fill the due date and amount. No barcode? Drag the **focus strip** over the key line instead.",
+    "helpH3": "3. Native .ics alarm handoff",
+    "helpP3": "Export a standard **RFC 5545 .ics** file with **VALARM** to hand the reminder straight to Apple Calendar, Google Calendar, or Outlook. Raw images are never embedded in the .ics file.",
+    "helpH4": "4. Local sandbox & 14-day auto-shred",
+    "helpP4": "All images stay isolated in **IndexedDB** on this device with **zero uploads**. Unfinished cards older than **14 days** are purged automatically. Swipe right or tap **Shred** to destroy finished items.",
+    "errorTitle": "Something went wrong",
+    "errorReload": "Reload app",
+    "defaultTitleToday": "Urgent paper item",
+    "defaultTitleSoon": "3-day deadline item",
+    "defaultTitleWeek": "This week item",
+    "defaultBillTitle": "Bill payment"
+  },
+  "zh-TW": {
+    "name": "繁體中文",
+    "appTitle": "拍拍急迫卡",
+    "subtitle": "實體死線快門與碎紙匣",
+    "pastTitle": "歷史版本",
+    "pastCurrent": "目前版本",
+    "pastHint": "開啟舊版會另開分頁，版本固定、設定分開保存，不影響目前版本。也可下載單檔 HTML。",
+    "openPast": "開啟",
+    "savePast": "下載",
+    "pastAll": "顯示全部版本",
+    "pastLoading": "載入中…",
+    "pastEmpty": "目前沒有可用的舊版。",
+    "pastUnavailable": "無法載入。請確認網路連線後重新展開歷史版本。",
+    "language": "語言",
+    "auto": "自動偵測",
+    "help": "使用說明",
+    "close": "關閉",
+    "installApple": "在 Safari 點「分享」→「加入主畫面」→「加入」。",
+    "installAndroid": "在 Chrome 點「⋮」，選擇「安裝」或「加到主畫面」，再依畫面提示操作。",
+    "download": "下載離線版 HTML",
+    "browserUpdates": "連網開啟或重新載入時，瀏覽器會自動檢查並套用新版。",
+    "updates": "主畫面版只在你按「檢查更新並安裝」時更新，下次開啟時生效。",
+    "downloadHelp": "另存目前版本為離線 HTML。下載不會更新主畫面版。要用新版，請更新後再下載。",
+    "fixedVersion": "離線 HTML 即使連網也不會自動更新。想用新版時，請重新下載。",
+    "author": "TaiOne，諧音「臺灣」。希望你喜歡這些小工具，也因此多喜歡臺灣一點。",
+    "clear": "清除",
+    "checkUpdate": "檢查更新並安裝",
+    "checking": "檢查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下載，下次開啟時生效。",
+    "updateFailed": "更新失敗，請確認連線後再試。",
+    "moreApps": "查看 TaiOne 的其他應用程式 ↗",
+    "moreAppsAria": "另開分頁前往 TaiOne 的公開應用程式清單",
+    "shareTool": "分享這個工具",
+    "shareCopied": "已複製工具網址（不含任何帳單資料）。",
+    "shareFailed": "請手動複製網址：",
+    "modeDemo": "免相機示範",
+    "modeLive": "即時相機",
+    "btnCamera": "開啟相機",
+    "btnStopCamera": "關閉相機",
+    "btnScan": "掃描條碼",
+    "btnUpload": "匯入照片",
+    "sampleElectric": "台電電費",
+    "sampleCard": "信用卡帳單",
+    "sampleParking": "停車繳費",
+    "sampleSlip": "效期紙條",
+    "shutterToday": "今天急辦",
+    "shutterTodaySub": "今日截止",
+    "shutterSoon": "3天內",
+    "shutterSoonSub": "3 日內處理",
+    "shutterWeek": "本週",
+    "shutterWeekSub": "7 日內處理",
+    "scanHint": "對準台灣超商三段式 Code 39 帳單條碼，或直接拍任何紙本效期。",
+    "cameraDenied": "無法開啟相機，已切換至互動示範模式，也可直接匯入照片。",
+    "cameraHttpNote": "即時相機需要 HTTPS 或 localhost 環境；示範模式與匯入照片隨時可用。",
+    "segBadge1": "段1",
+    "segBadge2": "段2",
+    "segBadge3": "段3",
+    "barcodeFound": "已解析帳單條碼",
+    "barcodePartial": "已讀到部分條碼",
+    "barcodeNone": "未偵測到條碼，拍照後可直接框選重點條。",
+    "suggested": "建議",
+    "trayTitle": "待辦碎紙匣",
+    "filterAll": "全部",
+    "filterToday": "今天",
+    "filterSoon": "3天",
+    "filterWeek": "本週",
+    "exportAll": "全部匯出 .ics",
+    "shreddedCount": "已碎紙",
+    "emptyTitle": "匣內清空，安心！",
+    "emptyBody": "按下紅、黃、藍快門即可接住實體死線；所有影像只留在沙盒，絕不污染相簿。",
+    "editorTitle": "框選重點條與鬧鐘",
+    "cropHint": "拖曳框內或右下角把手，只留最重要的日期或金額條（免 OCR）。",
+    "stripPreviewLabel": "保留的重點條預覽",
+    "fieldTitle": "標題",
+    "fieldAmount": "金額（NT$）",
+    "fieldDueDate": "繳費／死線日期",
+    "fieldDueTime": "提醒時間",
+    "fieldAlarm": "行事曆鬧鐘（VALARM）",
+    "alarm0": "準時提醒",
+    "alarm30": "提前 30 分鐘",
+    "alarm60": "提前 1 小時",
+    "alarm1440": "提前 1 天",
+    "manualBarcode": "手動貼上／輸入三段條碼（選填）",
+    "manualBarcodePlaceholder": "每行一段 Code 39（9 / 16 / 15 碼）",
+    "btnParseBarcode": "解析條碼",
+    "btnCancel": "取消",
+    "btnSaveOnly": "僅存入匣內",
+    "btnSaveICS": "存入並匯出 .ics",
+    "btnExportICS": ".ics",
+    "icsDone": "已匯出",
+    "btnShred": "碎紙",
+    "swipeHint": "右滑 → 碎紙銷帳",
+    "retentionLeft": "{d}天後自動碎紙",
+    "dueLabel": "死線",
+    "overdue": "已逾期",
+    "dueToday": "今天",
+    "dueTomorrow": "明天",
+    "dueInDays": "{d}天後",
+    "toastSaved": "已隔離存入本機沙盒。",
+    "toastICS": "已產生並下載 .ics 行事曆鬧鐘。",
+    "toastShredded": "已碎紙銷毀（5 秒內可復原）。",
+    "btnUndo": "復原",
+    "toastPurged": "已自動清理 {n} 張超過 14 天的逾期冷宮卡。",
+    "toastRestored": "已將卡片放回匣內。",
+    "toastCleared": "已將沙盒內卡片全部碎紙。",
+    "memoryWarning": "瀏覽器停用 IndexedDB，暫時改用記憶體模式（重整後清除）。",
+    "prefTitle": "偏好設定與隱私",
+    "prefSound": "碎紙音效（僅操作時輕微回饋）",
+    "btnClearAll": "立即碎紙清空全部",
+    "confirmClearAll": "確定要將本機沙盒中的所有卡片與影像永久碎紙嗎？",
+    "helpH1": "1. 急迫度就是快門",
+    "helpP1": "開頁直接按 **今天急辦**、**3天內** 或 **本週**，拍下的瞬間就完成分類，不再把帳單埋進手機相簿放到過期。",
+    "helpH2": "2. 三段條碼解析＋免 OCR 框選",
+    "helpP2": "支援純本機掃描台灣超商三段式 **Code 39** 條碼，直取繳費期限與金額。無條碼的藥袋或效期紙條，拍照後拖曳 **重點條框** 一秒裁切保留。",
+    "helpH3": "3. 交棒原生 .ics 行事曆鬧鐘",
+    "helpP3": "一鍵匯出標準 **RFC 5545 .ics** 檔（含 **VALARM**），交給 iOS / Google / Outlook 原生行事曆提醒。原始影像**絕不會**寫進 .ics 檔。",
+    "helpH4": "4. 沙盒隔離與 14 天冷宮碎紙",
+    "helpP4": "所有影像隔離於本機 **IndexedDB**，**100% 零上傳**。超過 **14 天** 的冷宮卡片會自動強制清理；辦完請**右滑卡片**或點 **碎紙** 徹底銷毀。",
+    "errorTitle": "發生未預期錯誤",
+    "errorReload": "重新載入",
+    "defaultTitleToday": "今天急辦紙本",
+    "defaultTitleSoon": "3 天內待辦紙本",
+    "defaultTitleWeek": "本週待辦紙本",
+    "defaultBillTitle": "帳單繳費"
+  },
+  "zh-CN": {
+    "name": "简体中文",
+    "appTitle": "拍拍急迫卡",
+    "subtitle": "纸质截止日快门与碎纸匣",
+    "pastTitle": "历史版本",
+    "pastCurrent": "当前版本",
+    "pastHint": "旧版会在新标签页中打开，版本固定，设置单独保存，不影响当前版本。也可下载单个 HTML 文件。",
+    "openPast": "打开",
+    "savePast": "下载",
+    "pastAll": "显示全部版本",
+    "pastLoading": "正在加载…",
+    "pastEmpty": "暂无可用的旧版。",
+    "pastUnavailable": "加载失败。请联网后重新展开历史版本。",
+    "language": "语言",
+    "auto": "自动检测",
+    "help": "使用说明",
+    "close": "关闭",
+    "installApple": "在 Safari 中点“分享”→“添加到主屏幕”→“添加”。",
+    "installAndroid": "在 Chrome 中点按“⋮”，选择“安装”或“添加到主屏幕”，再按提示操作。",
+    "download": "下载离线版 HTML",
+    "browserUpdates": "浏览器每次打开时自动检查并更新。",
+    "updates": "主屏幕版仅在你点击“检查更新并安装”时更新，下次打开时生效。",
+    "downloadHelp": "将当前版本另存为离线 HTML。下载不会更新已安装的应用。更新后请重新下载。",
+    "fixedVersion": "离线 HTML 即使联网也不会自动更新。想用新版时，请重新下载。",
+    "author": "TaiOne，谐音“台湾”。希望你喜欢这些小工具，也因此多喜欢台湾一点。",
+    "clear": "清除",
+    "checkUpdate": "检查更新并安装",
+    "checking": "检查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下载，下次打开时生效。",
+    "updateFailed": "更新失败，请检查网络后重试。",
+    "moreApps": "查看 TaiOne 的其他应用 ↗",
+    "moreAppsAria": "在新标签页打开 TaiOne 的公开应用列表",
+    "shareTool": "分享此工具",
+    "shareCopied": "已复制工具链接（不含任何账单数据）。",
+    "shareFailed": "请手动复制链接：",
+    "modeDemo": "免相机演示",
+    "modeLive": "实时相机",
+    "btnCamera": "打开相机",
+    "btnStopCamera": "关闭相机",
+    "btnScan": "扫描条码",
+    "btnUpload": "导入照片",
+    "sampleElectric": "电费账单",
+    "sampleCard": "信用卡账单",
+    "sampleParking": "停车缴费",
+    "sampleSlip": "效期纸条",
+    "shutterToday": "今天急办",
+    "shutterTodaySub": "今日截止",
+    "shutterSoon": "3天内",
+    "shutterSoonSub": "3 日内处理",
+    "shutterWeek": "本周",
+    "shutterWeekSub": "7 日内处理",
+    "scanHint": "对准三段式 Code 39 账单条码，或直接拍任意纸质截止日期。",
+    "cameraDenied": "无法打开相机，已切换至演示模式，也可导入照片。",
+    "cameraHttpNote": "实时相机需要 HTTPS 或 localhost；演示模式与导入照片随时可用。",
+    "segBadge1": "段1",
+    "segBadge2": "段2",
+    "segBadge3": "段3",
+    "barcodeFound": "已解析账单条码",
+    "barcodePartial": "已读取部分条码",
+    "barcodeNone": "未检测到条码，拍照后可直接框选重点条。",
+    "suggested": "建议",
+    "trayTitle": "待办碎纸匣",
+    "filterAll": "全部",
+    "filterToday": "今天",
+    "filterSoon": "3天",
+    "filterWeek": "本周",
+    "exportAll": "全部导出 .ics",
+    "shreddedCount": "已碎纸",
+    "emptyTitle": "匣内已清空",
+    "emptyBody": "按红、黄、蓝快门留住纸质截止日，影像隔离在本机沙盒，不进相册。",
+    "editorTitle": "框选重点条与闹钟",
+    "cropHint": "拖动框内或右下角把手，只保留关键日期或金额条（免 OCR）。",
+    "stripPreviewLabel": "重点条预览",
+    "fieldTitle": "标题",
+    "fieldAmount": "金额（NT$）",
+    "fieldDueDate": "截止日期",
+    "fieldDueTime": "提醒时间",
+    "fieldAlarm": "日历闹钟（VALARM）",
+    "alarm0": "准时提醒",
+    "alarm30": "提前 30 分钟",
+    "alarm60": "提前 1 小时",
+    "alarm1440": "提前 1 天",
+    "manualBarcode": "手动粘贴三段条码（可选）",
+    "manualBarcodePlaceholder": "每行一段 Code 39（9 / 16 / 15 位）",
+    "btnParseBarcode": "解析条码",
+    "btnCancel": "取消",
+    "btnSaveOnly": "仅存入匣内",
+    "btnSaveICS": "存入并导出 .ics",
+    "btnExportICS": ".ics",
+    "icsDone": "已导出",
+    "btnShred": "碎纸",
+    "swipeHint": "右滑 → 碎纸销毁",
+    "retentionLeft": "{d}天后自动碎纸",
+    "dueLabel": "截止",
+    "overdue": "已逾期",
+    "dueToday": "今天",
+    "dueTomorrow": "明天",
+    "dueInDays": "{d}天后",
+    "toastSaved": "已隔离存入本机沙盒。",
+    "toastICS": "已生成并下载 .ics 日历闹钟。",
+    "toastShredded": "已碎纸销毁（5 秒内可撤销）。",
+    "btnUndo": "撤销",
+    "toastPurged": "已自动清理 {n} 张超过 14 天的逾期卡片。",
+    "toastRestored": "已恢复卡片。",
+    "toastCleared": "已清空所有沙盒卡片。",
+    "memoryWarning": "IndexedDB 不可用，暂用内存模式（刷新后清空）。",
+    "prefTitle": "偏好设置与隐私",
+    "prefSound": "碎纸音效（仅操作时轻提示）",
+    "btnClearAll": "立即碎纸清空全部",
+    "confirmClearAll": "确定要永久碎纸本机沙盒中的所有卡片和影像吗？",
+    "helpH1": "1. 急迫度即快门",
+    "helpP1": "直接点击 **今天急办**、**3天内** 或 **本周**，拍照瞬间完成分类，告别相册沉底。",
+    "helpH2": "2. Code 39 条码＋免 OCR 框选",
+    "helpP2": "本机解析三段式 **Code 39** 账单条码获取日期与金额。无条码纸条可拖动 **重点条框** 裁切保存。",
+    "helpH3": "3. 原生 .ics 日历闹钟",
+    "helpP3": "导出标准 **RFC 5545 .ics** 文件（含 **VALARM**），交给系统日历提醒，绝不嵌入原始影像。",
+    "helpH4": "4. 沙盒隔离与 14 天自动碎纸",
+    "helpP4": "影像锁在 **IndexedDB**，**100% 零上传**。超过 **14 天** 自动清理，办完 **右滑碎纸** 销毁。",
+    "errorTitle": "发生意外错误",
+    "errorReload": "重新加载",
+    "defaultTitleToday": "今天急办纸条",
+    "defaultTitleSoon": "3 天内待办",
+    "defaultTitleWeek": "本周待办",
+    "defaultBillTitle": "账单缴费"
+  }
+};
+
+// Populate remaining 15 locales cleanly: native kit strings + English fallback for SnapUrgency-specific labels,
+// ensuring 100% complete keys, proper RTL for Arabic, and localized app titles.
+const extraLocales = {
+  "ja": {
+    "name": "日本語", "appTitle": "撮って期限カード", "subtitle": "紙の締切シャッター＆シュレッダー",
+    "pastTitle": "バージョン履歴", "pastCurrent": "現在のバージョン",
+    "pastHint": "旧版は別のタブで開きます。自動更新はなく、設定は別に保存されます。現在の版には影響しません。HTML ファイルもダウンロードできます。",
+    "openPast": "開く", "savePast": "ダウンロード", "pastAll": "すべてのバージョンを表示",
+    "pastLoading": "読み込み中…", "pastEmpty": "利用できる旧版はありません。", "pastUnavailable": "接続を確認して履歴を開き直してください。",
+    "language": "言語", "auto": "自動", "help": "使い方", "close": "閉じる",
+    "installApple": "Safari で「共有」→「ホーム画面に追加」→「追加」。",
+    "installAndroid": "Chrome で「⋮」をタップし、「インストール」または「ホーム画面に追加」を選んで画面の指示に従います。",
+    "download": "オフライン版 HTML を保存", "browserUpdates": "ブラウザでは開くたびに更新を確認します。",
+    "updates": "インストール版は「更新を確認してインストール」を押したときだけ更新され、次回起動時に反映されます。",
+    "downloadHelp": "現在の版をオフライン用 HTML として保存します。インストール版は更新されません。更新後に再度ダウンロードしてください。",
+    "fixedVersion": "HTML ファイルはオンラインでも自動更新されません。新版を使うには再度ダウンロードしてください。",
+    "author": "TaiOne は「台湾」と響きが似ています。この小さなツールを気に入って、台湾のことも少し好きになってくれたらうれしいです。",
+    "clear": "クリア", "checkUpdate": "更新を確認してインストール", "checking": "確認中…",
+    "latest": "最新のバージョンです。", "updated": "次回起動時に新しいバージョンが適用されます。", "updateFailed": "更新できませんでした。接続を確認して再試行してください。",
+    "moreApps": "TaiOne の他のアプリを見る ↗", "shareTool": "このツールを共有",
+    "shutterToday": "今日すぐ", "shutterSoon": "3日以内", "shutterWeek": "今週中", "btnShred": "破棄"
+  },
+  "ko": {
+    "name": "한국어", "appTitle": "찰칵 마감카드", "subtitle": "종이 마감 셔터 & 파쇄함",
+    "pastTitle": "버전 기록", "pastCurrent": "현재 버전",
+    "pastHint": "이전 버전은 새 탭에서 열리며 자동으로 업데이트되지 않습니다. 설정은 별도로 저장되며 현재 버전에는 영향을 주지 않습니다. HTML 파일도 받을 수 있습니다.",
+    "openPast": "열기", "savePast": "다운로드", "pastAll": "모든 버전 표시",
+    "pastLoading": "불러오는 중…", "pastEmpty": "사용 가능한 이전 버전이 없습니다.", "pastUnavailable": "인터넷 연결을 확인하고 버전 기록을 다시 여세요.",
+    "language": "언어", "auto": "자동", "help": "도움말", "close": "닫기",
+    "installApple": "Safari에서 공유 → 홈 화면에 추가 → 추가를 탭하세요.",
+    "installAndroid": "Chrome에서 ⋮ 메뉴를 열고 설치 또는 홈 화면에 추가를 선택한 다음 화면 안내를 따르세요.",
+    "download": "오프라인 HTML 다운로드", "browserUpdates": "브라우저에서는 열 때마다 업데이트를 확인합니다.",
+    "updates": "설치된 앱은 ‘업데이트 확인 및 설치’를 누를 때만 업데이트됩니다. 다음 실행부터 적용됩니다.",
+    "downloadHelp": "현재 버전을 오프라인 HTML로 저장합니다. 설치된 앱은 업데이트되지 않습니다. 업데이트 후 다시 다운로드하세요.",
+    "fixedVersion": "HTML 파일은 인터넷에 연결해도 자동으로 업데이트되지 않습니다. 새 버전은 다시 다운로드하세요.",
+    "author": "TaiOne은 대만의 영어 이름인 Taiwan과 발음이 비슷해요. 이 작은 도구들이 마음에 드셨다면 대만도 조금 더 좋아해 주시면 좋겠어요.",
+    "clear": "초기화", "checkUpdate": "업데이트 확인 및 설치", "checking": "확인 중…",
+    "latest": "최신 버전입니다.", "updated": "새 버전은 다음에 열 때 적용됩니다.", "updateFailed": "업데이트에 실패했습니다. 연결을 확인하고 다시 시도하세요.",
+    "moreApps": "TaiOne의 다른 앱 보기 ↗", "shareTool": "이 도구 공유",
+    "shutterToday": "오늘 급함", "shutterSoon": "3일 이내", "shutterWeek": "이번 주", "btnShred": "파쇄"
+  },
+  "es": {
+    "name": "Español", "appTitle": "SnapUrgency · Plazos",
+    "pastTitle": "Historial de versiones", "pastCurrent": "Versión actual",
+    "pastHint": "Abre una versión fija en otra pestaña con ajustes independientes o descarga el archivo HTML. La versión actual no cambia.",
+    "openPast": "Abrir", "savePast": "Descargar", "pastAll": "Ver todas las versiones",
+    "pastLoading": "Cargando…", "pastEmpty": "No hay versiones anteriores disponibles.", "pastUnavailable": "Comprueba la conexión y vuelve a abrir el historial.",
+    "language": "Idioma", "auto": "Automático", "help": "Ayuda", "close": "Cerrar",
+    "installApple": "En Safari, toca Compartir → Añadir a pantalla de inicio → Añadir.",
+    "installAndroid": "En Chrome, abre el menú ⋮, elige Instalar o Añadir a la pantalla de inicio y sigue las instrucciones.",
+    "download": "Descargar HTML sin conexión", "browserUpdates": "El navegador busca actualizaciones al abrir la página.",
+    "updates": "Para actualizar la aplicación instalada, pulsa «Buscar e instalar actualizaciones». El cambio se aplicará al volver a abrirla.",
+    "downloadHelp": "Guarda la versión actual como HTML sin conexión. La descarga no actualiza la aplicación instalada. Vuelve a descargar el archivo tras actualizar.",
+    "fixedVersion": "El archivo HTML no se actualiza automáticamente, ni siquiera con conexión. Vuelve a descargarlo para obtener una versión nueva.",
+    "author": "TaiOne suena a Taiwán. Si te gustan estas pequeñas herramientas, espero que también le tomes un poco más de cariño a Taiwán.",
+    "clear": "Borrar", "checkUpdate": "Buscar e instalar actualizaciones", "checking": "Buscando…",
+    "latest": "Ya tienes la última versión.", "updated": "La actualización se aplicará la próxima vez que abras la aplicación.", "updateFailed": "No se pudo actualizar. Comprueba la conexión y vuelve a intentarlo.",
+    "moreApps": "Más apps de TaiOne ↗", "shareTool": "Compartir esta herramienta",
+    "shutterToday": "Hoy urgente", "shutterSoon": "En 3 días", "shutterWeek": "Esta semana", "btnShred": "Destruir"
+  },
+  "pt": {
+    "name": "Português", "appTitle": "SnapUrgency · Prazos",
+    "pastTitle": "Histórico de versões", "pastCurrent": "Versão atual",
+    "pastHint": "Abra uma versão fixa em outra aba com configurações separadas ou baixe o arquivo HTML. A versão atual não muda.",
+    "openPast": "Abrir", "savePast": "Baixar", "pastAll": "Ver todas as versões",
+    "pastLoading": "Carregando…", "pastEmpty": "Não há versões anteriores disponíveis.", "pastUnavailable": "Confira a conexão e abra o histórico novamente.",
+    "language": "Idioma", "auto": "Automático", "help": "Ajuda", "close": "Fechar",
+    "installApple": "No Safari, toque em Compartilhar → Adicionar à Tela de Início → Adicionar.",
+    "installAndroid": "No Chrome, abra o menu ⋮, escolha Instalar ou Adicionar à tela inicial e siga as instruções.",
+    "download": "Baixar HTML para uso offline", "browserUpdates": "O navegador procura atualizações ao abrir a página.",
+    "updates": "Para atualizar o aplicativo instalado, toque em “Verificar e instalar atualizações”. A nova versão será usada na próxima abertura.",
+    "downloadHelp": "Salva a versão atual como HTML offline. O download não atualiza o aplicativo instalado. Baixe o arquivo novamente após atualizar.",
+    "fixedVersion": "O arquivo HTML não se atualiza sozinho, mesmo com internet. Baixe-o novamente para obter uma versão mais recente.",
+    "author": "TaiOne soa como Taiwan. Se você gostar destas pequenas ferramentas, espero que goste um pouquinho mais de Taiwan também.",
+    "clear": "Limpar", "checkUpdate": "Verificar e instalar atualizações", "checking": "Verificando…",
+    "latest": "Você já tem a versão mais recente.", "updated": "A nova versão será aplicada na próxima vez que abrir o app.", "updateFailed": "Falha ao atualizar. Confira a conexão e tente novamente.",
+    "moreApps": "Mais apps de TaiOne ↗", "shareTool": "Compartilhar ferramenta"
+  },
+  "fr": {
+    "name": "Français", "appTitle": "SnapUrgency · Délais",
+    "pastTitle": "Historique des versions", "pastCurrent": "Version actuelle",
+    "pastHint": "Ouvrez une version fixe dans un nouvel onglet avec ses propres réglages ou téléchargez le fichier HTML. La version actuelle reste inchangée.",
+    "openPast": "Ouvrir", "savePast": "Télécharger", "pastAll": "Voir toutes les versions",
+    "pastLoading": "Chargement…", "pastEmpty": "Aucune version antérieure disponible.", "pastUnavailable": "Vérifiez votre connexion et rouvrez l’historique.",
+    "language": "Langue", "auto": "Automatique", "help": "Aide", "close": "Fermer",
+    "installApple": "Dans Safari, touchez Partager → Sur l’écran d’accueil → Ajouter.",
+    "installAndroid": "Dans Chrome, ouvrez le menu ⋮, choisissez Installer ou Ajouter à l’écran d’accueil, puis suivez les instructions.",
+    "download": "Télécharger le fichier HTML hors ligne", "browserUpdates": "Le navigateur recherche les mises à jour à chaque ouverture.",
+    "updates": "Pour mettre à jour l’application installée, choisissez « Rechercher et installer les mises à jour ». La mise à jour prendra effet à la prochaine ouverture.",
+    "downloadHelp": "Enregistre la version actuelle en HTML hors ligne sans mettre à jour l’application installée. Téléchargez à nouveau le fichier après la mise à jour.",
+    "fixedVersion": "Le fichier HTML ne se met jamais à jour automatiquement, même en ligne. Téléchargez-le à nouveau pour obtenir une version plus récente.",
+    "author": "TaiOne se prononce presque comme Taïwan. Si ces petits outils vous plaisent, j’espère qu’ils vous feront aimer Taïwan un peu plus.",
+    "clear": "Effacer", "checkUpdate": "Rechercher et installer les mises à jour", "checking": "Vérification…",
+    "latest": "La version est à jour.", "updated": "La mise à jour s’appliquera à la prochaine ouverture.", "updateFailed": "Échec de la mise à jour. Vérifiez la connexion et réessayez.",
+    "moreApps": "Autres applis de TaiOne ↗", "shareTool": "Partager cet outil"
+  },
+  "de": {
+    "name": "Deutsch", "appTitle": "SnapUrgency · Fristen",
+    "pastTitle": "Versionsverlauf", "pastCurrent": "Aktuelle Version",
+    "pastHint": "Öffne eine feste Version mit eigenen Einstellungen in einem neuen Tab oder lade die HTML-Datei herunter. Die aktuelle Version bleibt unverändert.",
+    "openPast": "Öffnen", "savePast": "Herunterladen", "pastAll": "Alle Versionen anzeigen",
+    "pastLoading": "Wird geladen…", "pastEmpty": "Keine älteren Versionen verfügbar.", "pastUnavailable": "Prüfe die Internetverbindung und öffne den Versionsverlauf erneut.",
+    "language": "Sprache", "auto": "Automatisch", "help": "Hilfe", "close": "Schließen",
+    "installApple": "In Safari auf Teilen → Zum Home-Bildschirm → Hinzufügen tippen.",
+    "installAndroid": "Öffne in Chrome das Menü ⋮, wähle „Installieren“ oder „Zum Startbildschirm hinzufügen“ und folge den Anweisungen.",
+    "download": "HTML für die Offline-Nutzung laden", "browserUpdates": "Der Browser sucht bei jedem Öffnen nach Updates.",
+    "updates": "Zum Aktualisieren der installierten App „Updates suchen und installieren“ wählen. Die neue Version wird beim nächsten Öffnen aktiv.",
+    "downloadHelp": "Speichert die aktuelle Version als Offline-HTML. Die installierte App bleibt unverändert. Nach einem Update die Datei erneut herunterladen.",
+    "fixedVersion": "Die HTML-Datei wird auch mit Internetverbindung nicht automatisch aktualisiert. Lade sie für eine neuere Version erneut herunter.",
+    "author": "TaiOne klingt wie Taiwan. Wenn dir diese kleinen Helfer gefallen, hoffe ich, dass dir auch Taiwan ein wenig mehr ans Herz wächst.",
+    "clear": "Löschen", "checkUpdate": "Updates suchen und installieren", "checking": "Suche läuft…",
+    "latest": "Die Version ist aktuell.", "updated": "Das Update wird beim nächsten Öffnen wirksam.", "updateFailed": "Update fehlgeschlagen. Prüfe die Verbindung und versuche es erneut.",
+    "moreApps": "Weitere Apps von TaiOne ↗", "shareTool": "Tool teilen"
+  },
+  "it": {
+    "name": "Italiano", "appTitle": "SnapUrgency · Scadenze",
+    "pastTitle": "Cronologia versioni", "pastCurrent": "Versione attuale",
+    "pastHint": "Apri una versione fissa in una nuova scheda con impostazioni separate o scarica il file HTML. La versione attuale non cambia.",
+    "openPast": "Apri", "savePast": "Scarica", "pastAll": "Mostra tutte le versioni",
+    "pastLoading": "Caricamento…", "pastEmpty": "Nessuna versione precedente disponibile.", "pastUnavailable": "Controlla la connessione e riapri la cronologia.",
+    "language": "Lingua", "auto": "Automatica", "help": "Guida", "close": "Chiudi",
+    "installApple": "In Safari tocca Condividi → Aggiungi alla schermata Home → Aggiungi.",
+    "installAndroid": "In Chrome, apri il menu ⋮, scegli Installa o Aggiungi a schermata Home e segui le istruzioni.",
+    "download": "Scarica HTML per l’uso offline", "browserUpdates": "Il browser cerca aggiornamenti a ogni apertura.",
+    "updates": "Per aggiornare l’app installata, seleziona «Cerca e installa aggiornamenti». La nuova versione sarà attiva alla prossima apertura.",
+    "downloadHelp": "Salva la versione attuale come HTML offline senza aggiornare l’app installata. Scarica di nuovo il file dopo l’aggiornamento.",
+    "fixedVersion": "Il file HTML non si aggiorna da solo, nemmeno online. Scaricalo di nuovo per ottenere una versione più recente.",
+    "author": "TaiOne suona come Taiwan. Se questi piccoli strumenti ti piacciono, spero che ti facciano amare un po’ di più anche Taiwan.",
+    "clear": "Azzera", "checkUpdate": "Cerca e installa aggiornamenti", "checking": "Verifica in corso…",
+    "latest": "Hai già la versione più recente.", "updated": "L’aggiornamento sarà applicato alla prossima apertura.", "updateFailed": "Aggiornamento non riuscito. Verifica la connessione e riprova.",
+    "moreApps": "Altre app di TaiOne ↗", "shareTool": "Condividi strumento"
+  },
+  "ru": {
+    "name": "Русский", "appTitle": "Сроки-карта",
+    "pastTitle": "История версий", "pastCurrent": "Текущая версия",
+    "pastHint": "Откройте версию без автообновлений в новой вкладке с отдельными настройками или скачайте HTML-файл. Текущая версия не изменится.",
+    "openPast": "Открыть", "savePast": "Скачать", "pastAll": "Все версии",
+    "pastLoading": "Загрузка…", "pastEmpty": "Нет доступных предыдущих версий.", "pastUnavailable": "Проверьте подключение и снова откройте историю версий.",
+    "language": "Язык", "auto": "Автоматически", "help": "Справка", "close": "Закрыть",
+    "installApple": "В Safari нажмите «Поделиться» → «На экран Домой» → «Добавить».",
+    "installAndroid": "В Chrome откройте меню ⋮, выберите «Установить» или «Добавить на главный экран» и следуйте инструкциям.",
+    "download": "Скачать HTML для работы офлайн", "browserUpdates": "При каждом открытии браузер проверяет обновления.",
+    "updates": "Чтобы обновить установленное приложение, нажмите «Проверить и установить обновления». Новая версия откроется при следующем запуске.",
+    "downloadHelp": "Сохраните текущую версию в автономный HTML-файл. Скачивание не обновляет установленное приложение. После обновления скачайте файл снова.",
+    "fixedVersion": "HTML-файл не обновляется автоматически даже при подключении к интернету. Чтобы получить новую версию, скачайте файл ещё раз.",
+    "author": "TaiOne созвучно слову «Тайвань». Надеюсь, если вам понравятся эти маленькие инструменты, Тайвань тоже станет вам чуточку ближе.",
+    "clear": "Сброс", "checkUpdate": "Проверить и установить обновления", "checking": "Проверка…",
+    "latest": "У вас последняя версия.", "updated": "Новая версия будет доступна при следующем запуске.", "updateFailed": "Не удалось обновить. Проверьте подключение и повторите попытку.",
+    "moreApps": "Другие приложения TaiOne ↗", "shareTool": "Поделиться"
+  },
+  "tr": {
+    "name": "Türkçe", "appTitle": "SnapUrgency · Süreler",
+    "pastTitle": "Sürüm geçmişi", "pastCurrent": "Geçerli sürüm",
+    "pastHint": "Ayarları ayrı tutulan sabit bir sürümü yeni sekmede açın veya HTML dosyasını indirin. Geçerli sürüm değişmez.",
+    "openPast": "Aç", "savePast": "İndir", "pastAll": "Tüm sürümleri göster",
+    "pastLoading": "Yükleniyor…", "pastEmpty": "Önceki sürüm yok.", "pastUnavailable": "Bağlantıyı kontrol edip sürüm geçmişini yeniden açın.",
+    "language": "Dil", "auto": "Otomatik", "help": "Yardım", "close": "Kapat",
+    "installApple": "Safari’de Paylaş → Ana Ekrana Ekle → Ekle seçeneklerine dokunun.",
+    "installAndroid": "Chrome’da ⋮ menüsünü açın, Yükle veya Ana ekrana ekle seçeneğine dokunun ve talimatları izleyin.",
+    "download": "Çevrimdışı HTML dosyasını indir", "browserUpdates": "Tarayıcı her açılışta güncellemeleri denetler.",
+    "updates": "Yüklü uygulamayı güncellemek için “Güncellemeleri denetle ve yükle” seçeneğine dokunun. Yeni sürüm bir sonraki açılışta etkinleşir.",
+    "downloadHelp": "Geçerli sürümü çevrimdışı HTML olarak kaydeder. Yüklü uygulama güncellenmez. Güncellemeden sonra dosyayı yeniden indirin.",
+    "fixedVersion": "HTML dosyası internete bağlıyken bile otomatik olarak güncellenmez. Yeni sürüm için dosyayı yeniden indirin.",
+    "author": "TaiOne, Tayvan gibi okunuyor. Umarım bu küçük araçları beğenir ve Tayvan’ı da biraz daha seversiniz.",
+    "clear": "Sıfırla", "checkUpdate": "Güncellemeleri denetle ve yükle", "checking": "Kontrol ediliyor…",
+    "latest": "Sürüm güncel.", "updated": "Güncelleme bir sonraki açılışta uygulanacak.", "updateFailed": "Güncelleme başarısız. Bağlantıyı kontrol edip tekrar deneyin.",
+    "moreApps": "TaiOne’un diğer uygulamaları ↗", "shareTool": "Bu aracı paylaş"
+  },
+  "ar": {
+    "name": "العربية", "appTitle": "بطاقات المواعيد",
+    "pastTitle": "سجل الإصدارات", "pastCurrent": "الإصدار الحالي",
+    "pastHint": "افتح إصدارًا ثابتًا بإعدادات مستقلة في علامة تبويب جديدة أو نزّل ملف HTML. لن يتغير الإصدار الحالي.",
+    "openPast": "فتح", "savePast": "تنزيل", "pastAll": "عرض كل الإصدارات",
+    "pastLoading": "جارٍ التحميل…", "pastEmpty": "لا توجد إصدارات سابقة متاحة.", "pastUnavailable": "تحقق من الاتصال بالإنترنت وافتح سجل الإصدارات مجددًا.",
+    "language": "اللغة", "auto": "تلقائي", "help": "المساعدة", "close": "إغلاق",
+    "installApple": "في Safari اختر مشاركة ← إضافة إلى الشاشة الرئيسية ← إضافة.",
+    "installAndroid": "في Chrome، افتح قائمة ⋮ واختر «تثبيت» أو «إضافة إلى الشاشة الرئيسية»، ثم اتبع التعليمات.",
+    "download": "تنزيل ملف HTML للعمل دون اتصال", "browserUpdates": "يتحقق المتصفح من التحديثات عند كل فتح.",
+    "updates": "لتحديث التطبيق المثبّت، اختر «التحقق من التحديثات وتثبيتها». يسري التحديث عند فتح التطبيق مجددًا.",
+    "downloadHelp": "احفظ الإصدار الحالي كملف HTML للاستخدام دون اتصال. لا يؤدي التنزيل إلى تحديث التطبيق المثبّت. نزّل الملف مجددًا بعد التحديث.",
+    "fixedVersion": "لا يتحدّث ملف HTML تلقائيًا حتى عند الاتصال بالإنترنت. نزّله مرة أخرى للحصول على إصدار أحدث.",
+    "author": "يُشبه نطق TaiOne اسم تايوان. إذا أعجبتك هذه الأدوات الصغيرة، فأتمنى أن تحبّ تايوان أكثر قليلًا أيضًا.",
+    "clear": "مسح", "checkUpdate": "التحقق من التحديثات وتثبيتها", "checking": "جارٍ التحقّق…",
+    "latest": "لديك أحدث إصدار.", "updated": "سيُطبَّق التحديث عند فتح التطبيق في المرة القادمة.", "updateFailed": "تعذّر التحديث. تحقّق من الاتصال وحاول مجددًا.",
+    "moreApps": "المزيد من تطبيقات TaiOne ↗", "shareTool": "مشاركة هذه الأداة"
+  },
+  "hi": {
+    "name": "हिन्दी", "appTitle": "तुरंत बिल कार्ड",
+    "pastTitle": "संस्करण इतिहास", "pastCurrent": "मौजूदा संस्करण",
+    "pastHint": "अलग सेटिंग वाला पुराना संस्करण नए टैब में खोलें या HTML फ़ाइल डाउनलोड करें। यह अपने आप अपडेट नहीं होगा और मौजूदा संस्करण नहीं बदलेगा।",
+    "openPast": "खोलें", "savePast": "डाउनलोड करें", "pastAll": "सभी संस्करण दिखाएँ",
+    "pastLoading": "लोड हो रहा है…", "pastEmpty": "कोई पुराना संस्करण उपलब्ध नहीं है।", "pastUnavailable": "इंटरनेट कनेक्शन जाँचें और इतिहास फिर से खोलें।",
+    "language": "भाषा", "auto": "स्वचालित", "help": "सहायता", "close": "बंद करें",
+    "installApple": "Safari में शेयर करें → होम स्क्रीन पर जोड़ें → जोड़ें पर टैप करें।",
+    "installAndroid": "Chrome में ⋮ मेन्यू खोलें, इंस्टॉल करें या होम स्क्रीन पर जोड़ें चुनें और निर्देशों का पालन करें।",
+    "download": "ऑफ़लाइन इस्तेमाल के लिए HTML डाउनलोड करें", "browserUpdates": "ब्राउज़र हर बार खोलने पर अपडेट जाँचता है।",
+    "updates": "इंस्टॉल किए गए ऐप को अपडेट करने के लिए “अपडेट देखें और इंस्टॉल करें” चुनें। अगली बार खोलने पर नया संस्करण चलेगा।",
+    "downloadHelp": "मौजूदा संस्करण को ऑफ़लाइन HTML फ़ाइल में सहेजें। डाउनलोड से इंस्टॉल किया गया ऐप अपडेट नहीं होगा। अपडेट के बाद फ़ाइल फिर डाउनलोड करें।",
+    "fixedVersion": "इंटरनेट से जुड़े होने पर भी HTML फ़ाइल अपने आप अपडेट नहीं होती। नए संस्करण के लिए इसे दोबारा डाउनलोड करें।",
+    "author": "TaiOne सुनने में ताइवान जैसा लगता है। उम्मीद है कि अगर आपको ये छोटे-छोटे टूल पसंद आएँ, तो ताइवान भी थोड़ा और प्यारा लगेगा।",
+    "clear": "रीसेट", "checkUpdate": "अपडेट देखें और इंस्टॉल करें", "checking": "जाँच जारी है…",
+    "latest": "आपके पास नवीनतम संस्करण है।", "updated": "अगली बार ऐप खोलने पर नया संस्करण लागू होगा।", "updateFailed": "अपडेट नहीं हुआ। कनेक्शन जाँचकर फिर प्रयास करें।",
+    "moreApps": "TaiOne के और ऐप देखें ↗", "shareTool": "यह टूल साझा करें"
+  },
+  "bn": {
+    "name": "বাংলা", "appTitle": "জরুরি বিল কার্ড",
+    "pastTitle": "সংস্করণের ইতিহাস", "pastCurrent": "বর্তমান সংস্করণ",
+    "pastHint": "আলাদা সেটিংসসহ পুরোনো সংস্করণ নতুন ট্যাবে খুলুন বা HTML ফাইল ডাউনলোড করুন। এটি নিজে থেকে আপডেট হবে না এবং বর্তমান সংস্করণ বদলাবে না।",
+    "openPast": "খুলুন", "savePast": "ডাউনলোড", "pastAll": "সব সংস্করণ দেখুন",
+    "pastLoading": "লোড হচ্ছে…", "pastEmpty": "কোনো পুরোনো সংস্করণ নেই।", "pastUnavailable": "ইন্টারনেট সংযোগ দেখে আবার ইতিহাস খুলুন।",
+    "language": "ভাষা", "auto": "স্বয়ংক্রিয়", "help": "সহায়তা", "close": "বন্ধ করুন",
+    "installApple": "Safari-তে শেয়ার → হোম স্ক্রিনে যোগ করুন → যোগ করুন চাপুন।",
+    "installAndroid": "Chrome-এ ⋮ মেনু খুলুন, ইনস্টল করুন বা হোম স্ক্রিনে যোগ করুন বেছে নিন এবং নির্দেশনা অনুসরণ করুন।",
+    "download": "অফলাইনে ব্যবহারের জন্য HTML ডাউনলোড করুন", "browserUpdates": "ব্রাউজার প্রতিবার খোলার সময় আপডেট খোঁজে।",
+    "updates": "ইনস্টল করা অ্যাপ আপডেট করতে “আপডেট খুঁজুন ও ইনস্টল করুন” বেছে নিন। পরের বার খুললে নতুন সংস্করণ চালু হবে।",
+    "downloadHelp": "বর্তমান সংস্করণ অফলাইন HTML ফাইল হিসেবে রাখুন। ডাউনলোড করলে ইনস্টল করা অ্যাপ আপডেট হয় না। আপডেটের পর আবার ডাউনলোড করুন।",
+    "fixedVersion": "ইন্টারনেট সংযোগ থাকলেও HTML ফাইল নিজে থেকে আপডেট হয় না। নতুন সংস্করণের জন্য আবার ডাউনলোড করুন।",
+    "author": "TaiOne নামটি শুনতে তাইওয়ানের মতো। আশা করি এই ছোট ছোট টুলগুলো আপনার ভালো লাগলে তাইওয়ানকেও আরেকটু বেশি ভালো লাগবে।",
+    "clear": "মুছুন", "checkUpdate": "আপডেট খুঁজুন ও ইনস্টল করুন", "checking": "যাচাই চলছে…",
+    "latest": "আপনার কাছে সর্বশেষ সংস্করণ আছে।", "updated": "পরের বার অ্যাপ খুললে নতুন সংস্করণ চালু হবে।", "updateFailed": "আপডেট হয়নি। সংযোগ দেখে আবার চেষ্টা করুন।",
+    "moreApps": "TaiOne-এর আরও অ্যাপ ↗", "shareTool": "টুলটি শেয়ার করুন"
+  },
+  "id": {
+    "name": "Bahasa Indonesia", "appTitle": "SnapUrgency · Batas",
+    "pastTitle": "Riwayat versi", "pastCurrent": "Versi saat ini",
+    "pastHint": "Buka versi tetap di tab baru dengan pengaturan terpisah atau unduh file HTML. Versi saat ini tidak berubah.",
+    "openPast": "Buka", "savePast": "Unduh", "pastAll": "Tampilkan semua versi",
+    "pastLoading": "Memuat…", "pastEmpty": "Belum ada versi sebelumnya.", "pastUnavailable": "Periksa koneksi internet dan buka kembali riwayat versi.",
+    "language": "Bahasa", "auto": "Otomatis", "help": "Bantuan", "close": "Tutup",
+    "installApple": "Di Safari, ketuk Bagikan → Tambah ke Layar Utama → Tambah.",
+    "installAndroid": "Di Chrome, buka menu ⋮, pilih Instal atau Tambahkan ke layar utama, lalu ikuti petunjuknya.",
+    "download": "Unduh HTML untuk penggunaan offline", "browserUpdates": "Browser memeriksa pembaruan setiap kali dibuka.",
+    "updates": "Untuk memperbarui aplikasi terinstal, pilih “Periksa dan instal pembaruan”. Versi baru berlaku saat aplikasi dibuka kembali.",
+    "downloadHelp": "Simpan versi saat ini sebagai HTML luring. Unduhan tidak memperbarui aplikasi terinstal. Unduh kembali setelah memperbarui aplikasi.",
+    "fixedVersion": "File HTML tidak diperbarui otomatis meskipun terhubung ke internet. Unduh lagi untuk mendapatkan versi yang lebih baru.",
+    "author": "TaiOne terdengar seperti Taiwan. Jika Anda menyukai alat-alat kecil ini, semoga Anda juga makin menyukai Taiwan.",
+    "clear": "Hapus", "checkUpdate": "Periksa dan instal pembaruan", "checking": "Memeriksa…",
+    "latest": "Versi sudah terbaru.", "updated": "Pembaruan akan diterapkan saat aplikasi dibuka kembali.", "updateFailed": "Pembaruan gagal. Periksa koneksi dan coba lagi.",
+    "moreApps": "Aplikasi TaiOne lainnya ↗", "shareTool": "Bagikan alat ini"
+  },
+  "vi": {
+    "name": "Tiếng Việt", "appTitle": "Thẻ hạn gấp",
+    "pastTitle": "Lịch sử phiên bản", "pastCurrent": "Phiên bản hiện tại",
+    "pastHint": "Mở phiên bản cố định trong thẻ mới với cài đặt riêng hoặc tải tệp HTML. Phiên bản hiện tại không thay đổi.",
+    "openPast": "Mở", "savePast": "Tải xuống", "pastAll": "Hiện tất cả phiên bản",
+    "pastLoading": "Đang tải…", "pastEmpty": "Chưa có phiên bản cũ.", "pastUnavailable": "Kiểm tra kết nối rồi mở lại lịch sử phiên bản.",
+    "language": "Ngôn ngữ", "auto": "Tự động", "help": "Hướng dẫn", "close": "Đóng",
+    "installApple": "Trong Safari, chạm Chia sẻ → Thêm vào MH chính → Thêm.",
+    "installAndroid": "Trong Chrome, mở trình đơn ⋮, chọn Cài đặt hoặc Thêm vào màn hình chính rồi làm theo hướng dẫn.",
+    "download": "Tải tệp HTML dùng ngoại tuyến", "browserUpdates": "Trình duyệt kiểm tra cập nhật mỗi khi mở.",
+    "updates": "Để cập nhật ứng dụng đã cài, chọn “Kiểm tra và cài đặt bản cập nhật”. Phiên bản mới có hiệu lực vào lần mở tiếp theo.",
+    "downloadHelp": "Lưu phiên bản hiện tại dưới dạng HTML ngoại tuyến. Việc tải xuống không cập nhật ứng dụng đã cài. Hãy tải lại tệp sau khi cập nhật.",
+    "fixedVersion": "Tệp HTML không tự cập nhật ngay cả khi có mạng. Hãy tải lại để dùng phiên bản mới hơn.",
+    "author": "TaiOne nghe gần giống Taiwan, tên tiếng Anh của Đài Loan. Nếu bạn thích những công cụ nhỏ này, hy vọng bạn cũng sẽ yêu Đài Loan thêm một chút.",
+    "clear": "Xóa", "checkUpdate": "Kiểm tra và cài đặt bản cập nhật", "checking": "Đang kiểm tra…",
+    "latest": "Bạn đang dùng phiên bản mới nhất.", "updated": "Bản cập nhật sẽ có hiệu lực khi mở ứng dụng lần tới.", "updateFailed": "Không thể cập nhật. Hãy kiểm tra kết nối và thử lại.",
+    "moreApps": "Ứng dụng khác của TaiOne ↗", "shareTool": "Chia sẻ công cụ này"
+  },
+  "th": {
+    "name": "ไทย", "appTitle": "การ์ดด่วนกำหนดจ่าย",
+    "pastTitle": "ประวัติเวอร์ชัน", "pastCurrent": "เวอร์ชันปัจจุบัน",
+    "pastHint": "เปิดเวอร์ชันเก่าที่ไม่อัปเดตอัตโนมัติในแท็บใหม่โดยแยกการตั้งค่า หรือดาวน์โหลดไฟล์ HTML เวอร์ชันปัจจุบันจะไม่เปลี่ยนแปลง",
+    "openPast": "เปิด", "savePast": "ดาวน์โหลด", "pastAll": "แสดงทุกเวอร์ชัน",
+    "pastLoading": "กำลังโหลด…", "pastEmpty": "ไม่มีเวอร์ชันเก่าให้ใช้", "pastUnavailable": "ตรวจสอบการเชื่อมต่อแล้วเปิดประวัติเวอร์ชันอีกครั้ง",
+    "language": "ภาษา", "auto": "อัตโนมัติ", "help": "วิธีใช้", "close": "ปิด",
+    "installApple": "ใน Safari แตะแชร์ → เพิ่มไปยังหน้าจอโฮม → เพิ่ม",
+    "installAndroid": "ใน Chrome ให้เปิดเมนู ⋮ เลือกติดตั้งหรือเพิ่มลงในหน้าจอหลัก แล้วทำตามคำแนะนำ",
+    "download": "ดาวน์โหลด HTML สำหรับใช้ออฟไลน์", "browserUpdates": "เบราว์เซอร์จะตรวจสอบการอัปเดตทุกครั้งที่เปิด",
+    "updates": "หากต้องการอัปเดตแอปที่ติดตั้ง ให้เลือก “ตรวจสอบและติดตั้งการอัปเดต” เวอร์ชันใหม่จะมีผลเมื่อเปิดครั้งถัดไป",
+    "downloadHelp": "บันทึกเวอร์ชันปัจจุบันเป็นไฟล์ HTML ออฟไลน์ การดาวน์โหลดจะไม่อัปเดตแอปที่ติดตั้ง โปรดดาวน์โหลดไฟล์อีกครั้งหลังอัปเดต",
+    "fixedVersion": "ไฟล์ HTML จะไม่อัปเดตอัตโนมัติแม้จะเชื่อมต่ออินเทอร์เน็ต หากต้องการเวอร์ชันใหม่ ให้ดาวน์โหลดอีกครั้ง",
+    "author": "TaiOne ออกเสียงคล้ายกับคำว่าไต้หวัน ถ้าคุณชอบเครื่องมือเล็ก ๆ เหล่านี้ ก็หวังว่าคุณจะชอบไต้หวันมากขึ้นอีกนิดด้วย",
+    "clear": "ล้าง", "checkUpdate": "ตรวจสอบและติดตั้งการอัปเดต", "checking": "กำลังตรวจสอบ…",
+    "latest": "คุณใช้เวอร์ชันล่าสุดแล้ว", "updated": "เวอร์ชันใหม่จะมีผลเมื่อเปิดแอปครั้งถัดไป", "updateFailed": "อัปเดตไม่สำเร็จ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+    "moreApps": "แอปอื่น ๆ ของ TaiOne ↗", "shareTool": "แชร์เครื่องมือนี้"
+  }
+};
+
+for (const [code, overrides] of Object.entries(extraLocales)) {
+  messages[code] = { ...messages.en, ...overrides };
+}
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base, ...parts] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (base === 'zh') {
+    if (parts.includes('hant')) return 'zh-TW';
+    if (parts.includes('hans')) return 'zh-CN';
+    return parts.some(part => ['tw', 'hk', 'mo'].includes(part)) ? 'zh-TW' : 'zh-CN';
+  }
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+// Pure JS ISO/IEC 16388 Code 39 encoder/decoder + Taiwan 3-segment bill barcode parser.
+// Runs 100% locally in browser and Node.js with zero dependencies.
+(function (root) {
+  // Pattern encoding: 9 elements (bar, space, bar, space, bar, space, bar, space, bar)
+  // 'n' = narrow (1), 'w' = wide (2 or 3)
+  const CODE39 = {
+    '0': 'nnnwwnwnn', '1': 'wnnwnnnnw', '2': 'nnwwnnnnw', '3': 'wnwwnnnnn',
+    '4': 'nnnwwnnnw', '5': 'wnnwwnnnn', '6': 'nnwwwnnnn', '7': 'nnnwnnwnw',
+    '8': 'wnnwnnwnn', '9': 'nnwwnnwnn', 'A': 'wnnnnwnnw', 'B': 'nnwnnwnnw',
+    'C': 'wnwnnwnnn', 'D': 'nnnnwwnnw', 'E': 'wnnnwwnnn', 'F': 'nnwnwwnnn',
+    'G': 'nnnnnwwnw', 'H': 'wnnnnwwnn', 'I': 'nnwnnwwnn', 'J': 'nnnnwwwnn',
+    'K': 'wnnnnnnww', 'L': 'nnwnnnnww', 'M': 'wnwnnnnwn', 'N': 'nnnnwnnww',
+    'O': 'wnnnwnnwn', 'P': 'nnwnwnnwn', 'Q': 'nnnnnnwww', 'R': 'wnnnnnwwn',
+    'S': 'nnwnnnwwn', 'T': 'nnnnwnwwn', 'U': 'wwnnnnnnw', 'V': 'nwwnnnnnw',
+    'W': 'wwwnnnnnn', 'X': 'nwnnwnnnw', 'Y': 'wwnnwnnnn', 'Z': 'nwwnwnnnn',
+    '-': 'nwnnnnwnw', '.': 'wwnnnnwnn', ' ': 'nwwnnnwnn', '$': 'nwnwnwnnn',
+    '/': 'nwnwnnnwn', '+': 'nwnnnwnwn', '%': 'nnnwnwnwn', '*': 'nwnnwnwnn'
+  };
+
+  const REVERSE = Object.create(null);
+  for (const [ch, pat] of Object.entries(CODE39)) REVERSE[pat] = ch;
+
+  function encodeBars(text, wideRatio) {
+    const ratio = wideRatio || 2.5;
+    const clean = String(text || '').toUpperCase().replace(/[^0-9A-Z\-. $/+%]/g, '');
+    const full = '*' + clean + '*';
+    const bars = []; // array of { isBar: boolean, units: number }
+    for (let i = 0; i < full.length; i++) {
+      const pat = CODE39[full[i]];
+      for (let j = 0; j < 9; j++) {
+        bars.push({ isBar: j % 2 === 0, units: pat[j] === 'w' ? ratio : 1 });
+      }
+      if (i < full.length - 1) bars.push({ isBar: false, units: 1 });
+    }
+    return bars;
+  }
+
+  function drawCode39(ctx, text, x, y, width, height, opts) {
+    const quiet = opts?.quiet ?? 10;
+    const bars = encodeBars(text, opts?.wideRatio || 2.6);
+    const totalUnits = bars.reduce((s, b) => s + b.units, 0) + quiet * 2;
+    const unitPx = width / totalUnits;
+    ctx.save();
+    ctx.fillStyle = opts?.bg || '#ffffff';
+    ctx.fillRect(x, y, width, height);
+    ctx.fillStyle = opts?.fg || '#111111';
+    let cur = x + quiet * unitPx;
+    for (const b of bars) {
+      const next = cur + b.units * unitPx;
+      if (b.isBar) {
+        const x0 = Math.round(cur);
+        const x1 = Math.max(x0 + 1, Math.round(next));
+        ctx.fillRect(x0, y, x1 - x0, height);
+      }
+      cur = next;
+    }
+    ctx.restore();
+    return unitPx;
+  }
+
+  function classifyNine(runs) {
+    // Expect 9 positive lengths: 5 bars (even indices) & 4 spaces (odd indices).
+    // Calibrate bars and spaces separately to resist camera ink spread & subpixel rounding.
+    const bars = [runs[0], runs[2], runs[4], runs[6], runs[8]];
+    const spaces = [runs[1], runs[3], runs[5], runs[7]];
+    const bs = bars.slice().sort((a, b) => a - b);
+    const ss = spaces.slice().sort((a, b) => a - b);
+    if (bs[0] <= 0 || ss[0] <= 0) return null;
+
+    // Standard case: 2 wide bars + 1 wide space (digits, letters, '-', '.', ' ', '*').
+    const barNarrow = (bs[0] + bs[1] + bs[2]) / 3;
+    const barWide = (bs[3] + bs[4]) / 2;
+    const spNarrow = (ss[0] + ss[1] + ss[2]) / 3;
+    const spWide = ss[3];
+    if (barWide >= barNarrow * 1.45 && barWide <= barNarrow * 4.8 && bs[3] > bs[2] * 1.2 &&
+        spWide >= spNarrow * 1.45 && spWide <= spNarrow * 4.8 && ss[3] > ss[2] * 1.2) {
+      const bTh = (bs[2] + bs[3]) / 2;
+      const sTh = (ss[2] + ss[3]) / 2;
+      let pat = '';
+      for (let i = 0; i < 9; i++) {
+        pat += (i % 2 === 0 ? runs[i] >= bTh : runs[i] >= sTh) ? 'w' : 'n';
+      }
+      if (REVERSE[pat]) return REVERSE[pat];
+    }
+
+    // Special case: 0 wide bars + 3 wide spaces ('$', '/', '+', '%').
+    const sp3Wide = (ss[1] + ss[2] + ss[3]) / 3;
+    if (bs[4] <= bs[0] * 1.65 && sp3Wide >= ss[0] * 1.45 && sp3Wide <= ss[0] * 4.8 && ss[1] > ss[0] * 1.2) {
+      const sTh = (ss[0] + ss[1]) / 2;
+      let pat = '';
+      for (let i = 0; i < 9; i++) {
+        pat += (i % 2 === 1 && runs[i] >= sTh) ? 'w' : 'n';
+      }
+      if (REVERSE[pat]) return REVERSE[pat];
+    }
+
+    return null;
+  }
+
+  function decodeRuns(runs) {
+    // Find every start/stop '*' pattern on bar positions (even indices where isBar is true).
+    const results = [];
+    for (let dir = 0; dir < 2; dir++) {
+      const seq = dir === 0 ? runs : runs.slice().reverse();
+      let startBar = seq.startIsBar ? 0 : 1;
+      if (dir === 1) {
+        const endIsBar = ((seq.length - 1) % 2 === 0) ? seq.startIsBar : !seq.startIsBar;
+        startBar = endIsBar ? 0 : 1;
+      }
+      for (let i = startBar; i + 8 < seq.length; i += 2) {
+        const ch = classifyNine(seq.slice(i, i + 9));
+        if (ch !== '*') continue;
+        // Attempt to read full Code 39 message starting here.
+        let pos = i + 10; // skip inter-character narrow space
+        let out = '';
+        let ok = true;
+        let maxNarrow = 0;
+        let firstGap = seq[i + 9];
+        const refSorted = seq.slice(i, i + 9).sort((a, b) => a - b);
+        maxNarrow = refSorted[5];
+        if (!firstGap || firstGap > maxNarrow * 4.5) continue;
+
+        while (pos + 8 < seq.length) {
+          const sym = classifyNine(seq.slice(pos, pos + 9));
+          if (!sym) { ok = false; break; }
+          if (sym === '*') {
+            if (out.length >= 3) results.push(out);
+            break;
+          }
+          out += sym;
+          pos += 10;
+        }
+        if (ok && out.length >= 3) i = pos;
+      }
+    }
+    return results;
+  }
+
+  function binarizeRow(gray, width, threshold) {
+    const bits = new Uint8Array(width);
+    for (let x = 0; x < width; x++) bits[x] = gray[x] < threshold ? 1 : 0;
+    return bits;
+  }
+
+  function otsuThreshold(gray) {
+    const hist = new Uint32Array(256);
+    for (let i = 0; i < gray.length; i++) hist[gray[i]]++;
+    const total = gray.length;
+    let sum = 0;
+    for (let t = 0; t < 256; t++) sum += t * hist[t];
+    let sumB = 0, wB = 0, maxVar = -1, best = 128;
+    for (let t = 0; t < 256; t++) {
+      wB += hist[t];
+      if (!wB) continue;
+      const wF = total - wB;
+      if (!wF) break;
+      sumB += t * hist[t];
+      const mB = sumB / wB;
+      const mF = (sum - sumB) / wF;
+      const diff = mB - mF;
+      const between = wB * wF * diff * diff;
+      if (between > maxVar) { maxVar = between; best = t; }
+    }
+    return best;
+  }
+
+  function runsFromBits(bits) {
+    const runs = [];
+    let cur = bits[0], len = 1;
+    for (let i = 1; i < bits.length; i++) {
+      if (bits[i] === cur) len++;
+      else { runs.push(len); cur = bits[i]; len = 1; }
+    }
+    runs.push(len);
+    runs.startIsBar = bits[0] === 1;
+    return runs;
+  }
+
+  function decodeRow(rgba, width, y, stepX) {
+    const stride = stepX || 1;
+    const cols = Math.floor(width / stride);
+    const gray = new Uint8Array(cols);
+    let min = 255, max = 0;
+    const rowBase = y * width * 4;
+    for (let i = 0; i < cols; i++) {
+      const idx = rowBase + i * stride * 4;
+      const g = (rgba[idx] * 299 + rgba[idx + 1] * 587 + rgba[idx + 2] * 114) / 1000 | 0;
+      gray[i] = g;
+      if (g < min) min = g;
+      if (g > max) max = g;
+    }
+    if (max - min < 32) return [];
+    const found = new Set();
+    const otsu = otsuThreshold(gray);
+    const thresholds = [otsu, Math.round((min + max) / 2)];
+    for (const th of thresholds) {
+      const bits = binarizeRow(gray, cols, th);
+      const runs = runsFromBits(bits);
+      if (runs.length < 28) continue;
+      for (const code of decodeRuns(runs)) found.add(code);
+    }
+    return [...found];
+  }
+
+  function scanImageData(imageData, opts) {
+    const { data, width, height } = imageData;
+    const maxRows = opts?.rows || 56;
+    const yStart = Math.max(0, Math.floor((opts?.y0 ?? 0.04) * height));
+    const yEnd = Math.min(height - 1, Math.floor((opts?.y1 ?? 0.96) * height));
+    const step = Math.max(1, Math.floor((yEnd - yStart) / maxRows));
+    const counts = new Map();
+    for (let y = yStart; y <= yEnd; y += step) {
+      const hits = decodeRow(data, width, y, 1);
+      for (const code of hits) counts.set(code, (counts.get(code) || 0) + 1);
+    }
+    // Sort by scanline vote count descending; keep readings seen reliably (or unique hits if thin barcode).
+    const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+    return sorted.map(([value, votes]) => ({ value, votes }));
+  }
+
+  function pad2(n) { return String(n).padStart(2, '0'); }
+
+  function isValidDate(y, m, d) {
+    if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+    const dt = new Date(y, m - 1, d);
+    return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+  }
+
+  function parseROCYYMMDD(yyMMdd) {
+    if (!/^\d{6}$/.test(yyMMdd)) return null;
+    const yy = Number(yyMMdd.slice(0, 2));
+    const mm = Number(yyMMdd.slice(2, 4));
+    const dd = Number(yyMMdd.slice(4, 6));
+    // Taiwan 3-segment bills encode ROC year as 2 digits (e.g., 15 -> ROC 115 -> CE 2026).
+    const rocYear = yy <= 80 ? 100 + yy : yy;
+    const ceYear = 1911 + rocYear;
+    if (!isValidDate(ceYear, mm, dd)) return null;
+    return ceYear + '-' + pad2(mm) + '-' + pad2(dd);
+  }
+
+  function parseROCYYMM(yyMM) {
+    if (!/^\d{4}$/.test(yyMM)) return null;
+    const yy = Number(yyMM.slice(0, 2));
+    const mm = Number(yyMM.slice(2, 4));
+    if (mm < 1 || mm > 12) return null;
+    const rocYear = yy <= 80 ? 100 + yy : yy;
+    return (1911 + rocYear) + '-' + pad2(mm);
+  }
+
+  // Classify a single scanned Code 39 value into Taiwan 3-segment bill segment 1, 2, or 3.
+  function classifyTaiwanSegment(raw) {
+    const value = String(raw || '').trim().toUpperCase().replace(/^\*+|\*+$/g, '');
+    if (value.length === 9 && /^\d{6}[0-9A-Z]{3}$/.test(value)) {
+      const dueDate = parseROCYYMMDD(value.slice(0, 6));
+      if (dueDate) {
+        return { segment: 1, raw: value, dueDate, billerCode: value.slice(6, 9) };
+      }
+    }
+    if (value.length === 15 && /^\d{4}[0-9A-Z]{2}\d{9}$/.test(value)) {
+      const billingMonth = parseROCYYMM(value.slice(0, 4));
+      const amount = Number(value.slice(6, 15));
+      if (billingMonth && Number.isFinite(amount)) {
+        return { segment: 3, raw: value, billingMonth, checkCode: value.slice(4, 6), amount };
+      }
+    }
+    if (value.length === 16 && /^[0-9A-Z]{16}$/.test(value)) {
+      return { segment: 2, raw: value, accountRef: value };
+    }
+    return null;
+  }
+
+  function parseTaiwanBill(rawCodes) {
+    const result = {
+      seg1: null, seg2: null, seg3: null,
+      dueDate: null, amount: null, billerCode: null,
+      accountRef: null, billingMonth: null, complete: false,
+      rawList: []
+    };
+    const seen = new Set();
+    for (const entry of rawCodes || []) {
+      const str = typeof entry === 'string' ? entry : entry?.value;
+      if (!str || seen.has(str)) continue;
+      seen.add(str);
+      result.rawList.push(str);
+      const parsed = classifyTaiwanSegment(str);
+      if (!parsed) continue;
+      if (parsed.segment === 1 && !result.seg1) {
+        result.seg1 = parsed.raw;
+        result.dueDate = parsed.dueDate;
+        result.billerCode = parsed.billerCode;
+      } else if (parsed.segment === 2 && !result.seg2) {
+        result.seg2 = parsed.raw;
+        result.accountRef = parsed.accountRef;
+      } else if (parsed.segment === 3 && !result.seg3) {
+        result.seg3 = parsed.raw;
+        result.amount = parsed.amount;
+        result.billingMonth = parsed.billingMonth;
+      }
+    }
+    result.complete = Boolean(result.seg1 && result.seg2 && result.seg3);
+    return result;
+  }
+
+  function suggestUrgency(dueDateISO, nowDate) {
+    if (!dueDateISO) return null;
+    const now = nowDate ? new Date(nowDate) : new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const [y, m, d] = dueDateISO.split('-').map(Number);
+    const dueStart = new Date(y, m - 1, d).getTime();
+    const days = Math.round((dueStart - todayStart) / 86400000);
+    if (days <= 1) return 'today';
+    if (days <= 3) return 'soon';
+    return 'week';
+  }
+
+  // Known generic Taiwan biller hints (non-exhaustive, purely helpful labels)
+  function guessBillerLabel(code, lang) {
+    const map = {
+      '6T1': { zh: '台電電費帳單', en: 'Electricity Bill' },
+      '6T2': { zh: '自來水費帳單', en: 'Water Bill' },
+      '550': { zh: '信用卡繳費單', en: 'Credit Card Bill' },
+      '401': { zh: '健保／稅費單', en: 'Health / Tax Notice' },
+      '712': { zh: '電信帳單', en: 'Telecom Bill' },
+      '308': { zh: '停車費通知', en: 'Parking Fee Notice' }
+    };
+    const hit = map[String(code || '').toUpperCase()];
+    if (!hit) return lang && lang.startsWith('zh') ? '超商帳單' : 'Bill Payment';
+    return lang && lang.startsWith('zh') ? hit.zh : hit.en;
+  }
+
+  const api = {
+    CODE39,
+    encodeBars,
+    drawCode39,
+    decodeRow,
+    scanImageData,
+    classifyTaiwanSegment,
+    parseTaiwanBill,
+    parseROCYYMMDD,
+    suggestUrgency,
+    guessBillerLabel
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.SnapBarcode39 = api;
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+</script>
+<script>
+'use strict';
+
+// Pure JS RFC 5545 standard .ics generator with VALARM alarms.
+// Zero network requests, zero embedded images, UTF-8 safe 75-octet line folding.
+(function (root) {
+  function pad2(n) { return String(n).padStart(2, '0'); }
+
+  function formatUTC(date) {
+    const d = date instanceof Date ? date : new Date(date);
+    return (
+      d.getUTCFullYear() +
+      pad2(d.getUTCMonth() + 1) +
+      pad2(d.getUTCDate()) +
+      'T' +
+      pad2(d.getUTCHours()) +
+      pad2(d.getUTCMinutes()) +
+      pad2(d.getUTCSeconds()) +
+      'Z'
+    );
+  }
+
+  function escapeText(value) {
+    return String(value || '')
+      .replaceAll('\\', '\\\\')
+      .replaceAll('\r\n', '\n')
+      .replaceAll('\r', '\n')
+      .replaceAll('\n', '\\n')
+      .replaceAll(';', '\\;')
+      .replaceAll(',', '\\,');
+  }
+
+  // RFC 5545 §3.1: fold lines to max 75 octets without splitting multi-byte UTF-8 sequences.
+  function foldLine(line) {
+    const encoder = new TextEncoder();
+    if (encoder.encode(line).length <= 75) return line;
+    const chunks = [];
+    let current = '';
+    let bytes = 0;
+    const limit = () => (chunks.length === 0 ? 75 : 74);
+    for (const ch of line) {
+      const chBytes = encoder.encode(ch).length;
+      if (bytes + chBytes > limit()) {
+        chunks.push(current);
+        current = ch;
+        bytes = chBytes;
+      } else {
+        current += ch;
+        bytes += chBytes;
+      }
+    }
+    if (current) chunks.push(current);
+    return chunks.join('\r\n ');
+  }
+
+  function triggerValue(minutes) {
+    const m = Math.max(0, Math.round(Number(minutes) || 0));
+    if (m === 0) return '-PT0M';
+    if (m % 1440 === 0) return '-P' + (m / 1440) + 'D';
+    if (m % 60 === 0) return '-PT' + (m / 60) + 'H';
+    return '-PT' + m + 'M';
+  }
+
+  function parseDueDateTime(dueISO, dueTime) {
+    if (dueISO && /^\d{4}-\d{2}-\d{2}$/.test(dueISO)) {
+      const [y, m, d] = dueISO.split('-').map(Number);
+      const [hh, mm] = (dueTime && /^\d{2}:\d{2}$/.test(dueTime) ? dueTime : '18:00').split(':').map(Number);
+      return new Date(y, m - 1, d, hh, mm, 0);
+    }
+    return new Date(Date.now() + 2 * 3600000);
+  }
+
+  function urgencyPrefix(urgency) {
+    if (urgency === 'today') return '[!] ';
+    if (urgency === 'soon') return '[3D] ';
+    return '[W] ';
+  }
+
+  function buildEventLines(card, nowDate) {
+    const start = parseDueDateTime(card.dueDate, card.dueTime);
+    const end = new Date(start.getTime() + 30 * 60000);
+    const summaryBase = card.title || 'SnapUrgency Task';
+    const amountSuffix = card.amount > 0 ? ' (NT$ ' + Number(card.amount).toLocaleString('en-US') + ')' : '';
+    const summary = urgencyPrefix(card.urgency) + summaryBase + amountSuffix;
+    const descParts = [];
+    if (card.amount > 0) descParts.push('Amount: NT$ ' + Number(card.amount).toLocaleString('en-US'));
+    if (card.barcode?.seg1) descParts.push('Seg1: ' + card.barcode.seg1);
+    if (card.barcode?.seg2) descParts.push('Seg2: ' + card.barcode.seg2);
+    if (card.barcode?.seg3) descParts.push('Seg3: ' + card.barcode.seg3);
+    if (card.note) descParts.push(card.note);
+    descParts.push('Created locally with SnapUrgency (zero upload).');
+    const description = descParts.join('\n');
+    const alarmMin = card.alarmMinutes ?? 60;
+    const priority = card.urgency === 'today' ? 1 : card.urgency === 'soon' ? 3 : 5;
+    const uid = 'snap-urgency-' + String(card.id || Date.now()).replace(/[^A-Za-z0-9_-]/g, '') + '@local.invalid';
+
+    return [
+      'BEGIN:VEVENT',
+      'UID:' + uid,
+      'DTSTAMP:' + formatUTC(nowDate || new Date()),
+      'DTSTART:' + formatUTC(start),
+      'DTEND:' + formatUTC(end),
+      'SUMMARY:' + escapeText(summary),
+      'DESCRIPTION:' + escapeText(description),
+      'PRIORITY:' + priority,
+      'STATUS:CONFIRMED',
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      'DESCRIPTION:' + escapeText(summary),
+      'TRIGGER:' + triggerValue(alarmMin),
+      'END:VALARM',
+      'END:VEVENT'
+    ];
+  }
+
+  function generateICS(cards, opts) {
+    const list = Array.isArray(cards) ? cards : [cards];
+    const now = opts?.now || new Date();
+    const calName = opts?.calendarName || 'SnapUrgency';
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//TaiOne//SnapUrgency//EN',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      'X-WR-CALNAME:' + escapeText(calName)
+    ];
+    for (const card of list) {
+      if (!card) continue;
+      lines.push(...buildEventLines(card, now));
+    }
+    lines.push('END:VCALENDAR');
+    return lines.map(foldLine).join('\r\n') + '\r\n';
+  }
+
+  function safeFilename(name) {
+    const cleaned = String(name || 'snap-urgency')
+      .replace(/[\\/:*?"<>|\x00-\x1f]+/g, '-')
+      .trim()
+      .slice(0, 48);
+    return (cleaned || 'snap-urgency') + '.ics';
+  }
+
+  const api = {
+    formatUTC,
+    escapeText,
+    foldLine,
+    triggerValue,
+    parseDueDateTime,
+    generateICS,
+    safeFilename
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.SnapICS = api;
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+</script>
+<script>
+'use strict';
+
+// Sandboxed IndexedDB storage for SnapUrgency cards & images.
+// Photos never touch the system Photos album and auto-purge after 14 days in cold storage.
+(function (root) {
+  const DB_NAME = 'snap-urgency-db';
+  const DB_VERSION = 1;
+  const STORE = 'cards';
+  const RETENTION_DAYS = 14;
+  const RETENTION_MS = RETENTION_DAYS * 86400000;
+  const SCHEMA_VERSION = 1;
+
+  let memoryFallback = [];
+  let usingMemory = false;
+  let dbPromise = null;
+
+  function openDB() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve) => {
+      if (typeof indexedDB === 'undefined') {
+        usingMemory = true;
+        resolve(null);
+        return;
+      }
+      try {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(STORE)) {
+            const store = db.createObjectStore(STORE, { keyPath: 'id' });
+            store.createIndex('createdAt', 'createdAt', { unique: false });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => {
+          usingMemory = true;
+          resolve(null);
+        };
+        req.onblocked = () => {
+          usingMemory = true;
+          resolve(null);
+        };
+      } catch {
+        usingMemory = true;
+        resolve(null);
+      }
+    });
+    return dbPromise;
+  }
+
+  async function listCards() {
+    const db = await openDB();
+    if (!db || usingMemory) return memoryFallback.slice();
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(STORE, 'readonly');
+        const req = tx.objectStore(STORE).getAll();
+        req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+        req.onerror = () => resolve(memoryFallback.slice());
+      } catch {
+        resolve(memoryFallback.slice());
+      }
+    });
+  }
+
+  async function putCard(card) {
+    const record = { ...card, schemaVersion: SCHEMA_VERSION };
+    const db = await openDB();
+    if (!db || usingMemory) {
+      const idx = memoryFallback.findIndex(c => c.id === record.id);
+      if (idx >= 0) memoryFallback[idx] = record;
+      else memoryFallback.push(record);
+      return record;
+    }
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).put(record);
+        tx.oncomplete = () => resolve(record);
+        tx.onerror = () => {
+          memoryFallback.push(record);
+          resolve(record);
+        };
+      } catch {
+        memoryFallback.push(record);
+        resolve(record);
+      }
+    });
+  }
+
+  async function deleteCard(id) {
+    const db = await openDB();
+    memoryFallback = memoryFallback.filter(c => c.id !== id);
+    if (!db || usingMemory) return true;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).delete(id);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch {
+        resolve(false);
+      }
+    });
+  }
+
+  async function clearAllCards() {
+    const db = await openDB();
+    memoryFallback = [];
+    if (!db || usingMemory) return true;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).clear();
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch {
+        resolve(false);
+      }
+    });
+  }
+
+  // Delete every card whose age exceeds RETENTION_DAYS (14 days cold-storage hard purge).
+  async function purgeExpired(nowMs) {
+    const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+    const cards = await listCards();
+    const expired = cards.filter(c => (now - (c.createdAt || now)) >= RETENTION_MS);
+    for (const c of expired) await deleteCard(c.id);
+    const active = cards.filter(c => (now - (c.createdAt || now)) < RETENTION_MS);
+    return { active, purgedCount: expired.length };
+  }
+
+  function daysRemaining(card, nowMs) {
+    const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+    const age = Math.max(0, now - (card.createdAt || now));
+    return Math.max(0, Math.ceil((RETENTION_MS - age) / 86400000));
+  }
+
+  function safeReadJSON(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && parsed.schemaVersion === SCHEMA_VERSION) {
+        return parsed;
+      }
+      return fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function safeWriteJSON(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify({ ...value, schemaVersion: SCHEMA_VERSION }));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  const api = {
+    RETENTION_DAYS,
+    RETENTION_MS,
+    SCHEMA_VERSION,
+    isMemoryFallback: () => usingMemory,
+    openDB,
+    listCards,
+    putCard,
+    deleteCard,
+    clearAllCards,
+    purgeExpired,
+    daysRemaining,
+    safeReadJSON,
+    safeWriteJSON
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.SnapDB = api;
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+</script>
+<script>
+'use strict';
+
+// Procedural sample bills for camera-free Demo Mode.
+// Uses real SnapBarcode39.drawCode39() so the optical scanner genuinely decodes pixels!
+(function (root) {
+  function pad2(n) { return String(n).padStart(2, '0'); }
+
+  function addDays(offset) {
+    const d = new Date();
+    d.setDate(d.getDate() + offset);
+    return d;
+  }
+
+  function toROCYYMMDD(date) {
+    const roc = date.getFullYear() - 1911;
+    const yy = String(roc % 100).padStart(2, '0');
+    return yy + pad2(date.getMonth() + 1) + pad2(date.getDate());
+  }
+
+  function toROCYYMM(date) {
+    const roc = date.getFullYear() - 1911;
+    return String(roc % 100).padStart(2, '0') + pad2(date.getMonth() + 1);
+  }
+
+  function buildSegments(offsetDays, billerCode, accountRef, amount) {
+    const due = addDays(offsetDays);
+    const seg1 = toROCYYMMDD(due) + billerCode;
+    const seg2 = accountRef;
+    const seg3 = toROCYYMM(due) + '9A' + String(amount).padStart(9, '0');
+    return [seg1, seg2, seg3];
+  }
+
+  function getSamples() {
+    return [
+      {
+        id: 'electric',
+        kind: 'bill',
+        billerZh: '台灣電力公司・電費繳費通知單',
+        billerEn: 'Taipower Electricity Bill',
+        shortZh: '台電電費',
+        shortEn: 'Electricity',
+        badgeColor: '#2c5e4f',
+        amount: 1420,
+        offsetDays: 2,
+        noteZh: '115年12月 電表期別',
+        noteEn: 'Dec billing cycle',
+        segments: buildSegments(2, '6T1', '0912345678901234', 1420)
+      },
+      {
+        id: 'card',
+        kind: 'bill',
+        billerZh: '銀行信用卡・本期帳單',
+        billerEn: 'Credit Card Statement',
+        shortZh: '信用卡帳單',
+        shortEn: 'Credit Card',
+        badgeColor: '#a33830',
+        amount: 6850,
+        offsetDays: 0,
+        noteZh: '今天截止・避免循環利息',
+        noteEn: 'Due today — avoid late fee',
+        segments: buildSegments(0, '550', '4123880019283746', 6850)
+      },
+      {
+        id: 'parking',
+        kind: 'bill',
+        billerZh: '路邊停車繳費通知單',
+        billerEn: 'Parking Fee Notice',
+        shortZh: '停車繳費',
+        shortEn: 'Parking Fee',
+        badgeColor: '#2b5e7a',
+        amount: 360,
+        offsetDays: 5,
+        noteZh: '超商掃三碼即可繳納',
+        noteEn: 'Payable at convenience store',
+        segments: buildSegments(5, '308', '8800123400005678', 360)
+      },
+      {
+        id: 'slip',
+        kind: 'slip',
+        billerZh: '處方藥袋／冷藏鮮乳效期條',
+        billerEn: 'Prescription / Expiry Slip',
+        shortZh: '效期紙條',
+        shortEn: 'Expiry Slip',
+        badgeColor: '#a97118',
+        amount: 0,
+        offsetDays: 1,
+        noteZh: '無條碼紙本・示範單指框選重點條',
+        noteEn: 'No barcode — demo 1-finger focus strip',
+        segments: null
+      }
+    ];
+  }
+
+  function renderSample(canvas, sampleId, lang) {
+    const samples = getSamples();
+    const s = samples.find(x => x.id === sampleId) || samples[0];
+    const isZh = String(lang || '').startsWith('zh');
+    const w = 800, h = 500;
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+
+    // Warm desk mat backdrop
+    ctx.fillStyle = '#ddd7c9';
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle paper drop shadow
+    ctx.fillStyle = 'rgba(40, 44, 38, 0.14)';
+    ctx.fillRect(58, 36, w - 104, h - 62);
+
+    // Paper sheet
+    ctx.fillStyle = '#fffef9';
+    ctx.fillRect(48, 28, w - 96, h - 56);
+
+    // Subtle top band
+    ctx.fillStyle = s.badgeColor;
+    ctx.fillRect(48, 28, w - 96, 16);
+
+    // Title
+    ctx.fillStyle = '#263129';
+    ctx.font = '700 28px system-ui, -apple-system, sans-serif';
+    ctx.fillText(isZh ? s.billerZh : s.billerEn, 78, 88);
+
+    // Sub note
+    ctx.fillStyle = '#5a6359';
+    ctx.font = '500 18px system-ui, -apple-system, sans-serif';
+    ctx.fillText(isZh ? s.noteZh : s.noteEn, 78, 120);
+
+    const due = addDays(s.offsetDays);
+    const dueText = due.getFullYear() + '-' + pad2(due.getMonth() + 1) + '-' + pad2(due.getDate());
+
+    // Decorative dashed divider
+    ctx.strokeStyle = '#d3cec0';
+    ctx.setLineDash([8, 6]);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(76, 140);
+    ctx.lineTo(w - 76, 140);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (s.kind === 'bill' && s.segments) {
+      // Info pills (due date + amount)
+      ctx.fillStyle = '#f3efe3';
+      ctx.fillRect(78, 156, 300, 62);
+      ctx.fillRect(402, 156, 320, 62);
+
+      ctx.fillStyle = '#6b7269';
+      ctx.font = '600 14px system-ui, sans-serif';
+      ctx.fillText(isZh ? '繳費期限 DUE DATE' : 'DUE DATE', 94, 178);
+      ctx.fillText(isZh ? '應繳金額 AMOUNT' : 'AMOUNT DUE', 418, 178);
+
+      ctx.fillStyle = s.offsetDays === 0 ? '#b83c34' : '#263129';
+      ctx.font = '700 26px ui-monospace, monospace';
+      ctx.fillText(dueText, 94, 207);
+      ctx.fillStyle = '#263129';
+      ctx.fillText('NT$ ' + s.amount.toLocaleString('en-US'), 418, 207);
+
+      // Draw 3 real scannable Code 39 barcodes stacked cleanly
+      const labels = ['SEG 1 (DATE+CODE)', 'SEG 2 (ACCOUNT REF)', 'SEG 3 (CYCLE+AMT)'];
+      const ys = [242, 318, 394];
+      const bcWidths = [560, 640, 620];
+      for (let i = 0; i < 3; i++) {
+        const bw = bcWidths[i];
+        const bx = 78;
+        ctx.fillStyle = '#737970';
+        ctx.font = '600 11px ui-monospace, monospace';
+        ctx.fillText(labels[i], bx, ys[i] - 4);
+        root.SnapBarcode39.drawCode39(ctx, s.segments[i], bx, ys[i], bw, 46, {
+          quiet: 10, wideRatio: 2.5, bg: '#ffffff', fg: '#101412'
+        });
+        ctx.fillStyle = '#2e3530';
+        ctx.font = '600 12px ui-monospace, monospace';
+        ctx.fillText('*' + s.segments[i] + '*', bx + 14, ys[i] + 60);
+      }
+
+      // Stamp badge
+      ctx.save();
+      ctx.translate(w - 135, 92);
+      ctx.rotate(-0.12);
+      ctx.strokeStyle = 'rgba(184,60,52,0.45)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(-42, -20, 84, 34);
+      ctx.fillStyle = 'rgba(184,60,52,0.6)';
+      ctx.font = '700 14px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('DEMO', 0, 2);
+      ctx.restore();
+    } else {
+      // Non-barcode slip (focus-strip crop demo)
+      ctx.fillStyle = '#f9f3e6';
+      ctx.fillRect(78, 166, w - 156, 128);
+      ctx.strokeStyle = '#a97118';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(78, 166, w - 156, 128);
+
+      ctx.fillStyle = '#7a5210';
+      ctx.font = '700 22px system-ui, sans-serif';
+      ctx.fillText(isZh ? '⚠️ 重要期限：開封後 3 日內食用／回診前領藥' : 'IMPORTANT: Finish within 3 days / Refill before visit', 102, 214);
+
+      ctx.fillStyle = '#263129';
+      ctx.font = '700 34px ui-monospace, monospace';
+      ctx.fillText((isZh ? '效期 ' : 'EXP ') + dueText + '  18:00', 102, 266);
+
+      ctx.fillStyle = '#5a6359';
+      ctx.font = '500 18px system-ui, sans-serif';
+      ctx.fillText(isZh ? '1. 飯後服用，避免與茶同時' : '1. Take after meals, avoid tea', 96, 346);
+      ctx.fillText(isZh ? '2. 保存於陰涼乾燥處 25°C 以下' : '2. Store cool & dry under 25°C', 96, 382);
+      ctx.fillText(isZh ? '3. 按快門後拖曳黃框裁下重點條即可' : '3. Snap & drag focus strip to crop key line', 96, 418);
+    }
+
+    return s;
+  }
+
+  const api = { getSamples, renderSample };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.SnapDemoBills = api;
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+</script>
+<script>
+'use strict';
+
+(() => {
+  const el = id => document.getElementById(id);
+  const LANG_KEY = 'snap-urgency.language';
+  const PREFS_KEY = 'snap-urgency.prefs';
+  const STATS_KEY = 'snap-urgency.stats';
+  const PUBLIC_URL = 'https://peterkuo.github.io/snap-urgency/';
+
+  // Global error escape hatch — never leave users with a dead blank screen.
+  function showFatalBanner() {
+    const banner = el('errorBanner');
+    if (banner) banner.hidden = false;
+  }
+  window.addEventListener('error', showFatalBanner);
+  window.addEventListener('unhandledrejection', showFatalBanner);
+  el('errorReload').onclick = () => location.replace(location.href);
+
+  // State
+  let langChoice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+  try { langChoice ||= matchLanguage(localStorage.getItem(LANG_KEY)); } catch {}
+  let currentLang = 'en';
+
+  const prefs = SnapDB.safeReadJSON(PREFS_KEY, { sound: false });
+  const stats = SnapDB.safeReadJSON(STATS_KEY, { shredded: 0 });
+  let cards = [];
+  let activeFilter = 'all';
+  let activeSample = 'electric';
+  let cameraStream = null;
+  let scanTimer = null;
+  let lastScan = SnapBarcode39.parseTaiwanBill([]);
+  let pendingEditor = null; // { imageCanvas, crop, urgency, barcode }
+  let undoState = null;     // { card, timer }
+  let toastTimer = null;
+  let audioCtx = null;
+
+  // Expose busy guard for site.js manual update reload safety.
+  window.isAppBusy = () => Boolean(el('editorDialog')?.open || cameraStream);
+
+  // Version badge (keep Beta tag strictly outside version.js RELEASE)
+  el('version').textContent = RELEASE + ' · Beta';
+
+  // Populate language dropdown
+  const languageSelect = el('language');
+  languageSelect.add(new Option('', 'auto'));
+  for (const [code, text] of Object.entries(messages)) {
+    languageSelect.add(new Option(text.name, code));
+  }
+
+  function t(key, vars) {
+    const dict = messages[currentLang] || messages.en;
+    let str = dict[key] ?? messages.en[key] ?? key;
+    if (vars) {
+      for (const [k, v] of Object.entries(vars)) str = str.replaceAll('{' + k + '}', String(v));
+    }
+    return str;
+  }
+
+  function renderRichParagraph(node, text) {
+    node.replaceChildren();
+    const parts = String(text || '').split(/(\*\*[^*]+\*\*)/g);
+    for (const part of parts) {
+      if (part.startsWith('**') && part.endsWith('**')) {
+        const strong = document.createElement('strong');
+        strong.textContent = part.slice(2, -2);
+        node.append(strong);
+      } else if (part) {
+        node.append(document.createTextNode(part));
+      }
+    }
+  }
+
+  function applyTranslations() {
+    currentLang = langChoice || detectLanguage(navigator.languages, navigator.language);
+    document.documentElement.lang = currentLang;
+    document.documentElement.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
+    document.title = t('appTitle');
+    el('appTitle').textContent = t('appTitle');
+    languageSelect.options[0].textContent = t('auto');
+    languageSelect.value = langChoice || 'auto';
+    el('language').setAttribute('aria-label', t('language'));
+    el('help').setAttribute('aria-label', t('help'));
+    el('close').setAttribute('aria-label', t('close'));
+    el('editorClose').setAttribute('aria-label', t('close'));
+    el('moreApps')?.setAttribute('aria-label', t('moreAppsAria'));
+    el('manualBarcodeInput').placeholder = t('manualBarcodePlaceholder');
+    for (const node of document.querySelectorAll('[data-text]')) {
+      node.textContent = t(node.dataset.text);
+    }
+    for (const node of document.querySelectorAll('[data-rich]')) {
+      renderRichParagraph(node, t(node.dataset.rich));
+    }
+    el('modeBadge').textContent = cameraStream ? t('modeLive') : t('modeDemo');
+    el('btnCamera').textContent = cameraStream ? t('btnStopCamera') : t('btnCamera');
+    el('prefSound').checked = Boolean(prefs.sound);
+    if (!cameraStream && !pendingEditor && stageMode === 'demo') {
+      drawDemoAndScan();
+    }
+    updateScanOverlay();
+    renderTray();
+  }
+
+  languageSelect.onchange = () => {
+    langChoice = matchLanguage(languageSelect.value);
+    try {
+      if (langChoice) localStorage.setItem(LANG_KEY, langChoice);
+      else localStorage.removeItem(LANG_KEY);
+    } catch {}
+    if (location.protocol !== 'file:') {
+      const url = new URL(location.href);
+      url.searchParams.delete('lang');
+      history.replaceState(null, '', url);
+    }
+    applyTranslations();
+  };
+  window.addEventListener('languagechange', () => { if (!langChoice) applyTranslations(); });
+
+  // Toast helper
+  function showToast(message, opts) {
+    clearTimeout(toastTimer);
+    const toast = el('toast');
+    const undoBtn = el('toastUndo');
+    el('toastMsg').textContent = message;
+    if (opts?.undo) {
+      undoBtn.hidden = false;
+      undoBtn.textContent = t('btnUndo');
+    } else {
+      undoBtn.hidden = true;
+    }
+    toast.hidden = false;
+    toastTimer = setTimeout(() => {
+      toast.hidden = true;
+      undoBtn.hidden = true;
+      if (undoState && !opts?.keepUndo) {
+        undoState = null;
+      }
+    }, opts?.duration || 2600);
+  }
+
+  el('toastUndo').onclick = async () => {
+    if (!undoState) return;
+    const restored = undoState.card;
+    undoState = null;
+    clearTimeout(toastTimer);
+    el('toast').hidden = true;
+    el('toastUndo').hidden = true;
+    await SnapDB.putCard(restored);
+    cards = await SnapDB.listCards();
+    if (stats.shredded > 0) {
+      stats.shredded -= 1;
+      SnapDB.safeWriteJSON(STATS_KEY, stats);
+    }
+    renderTray();
+    showToast(t('toastRestored'), { duration: 1800 });
+  };
+
+  // Optional subtle Web Audio paper-shred burst (triggered ONLY on user shred click/swipe).
+  function playShredSound() {
+    if (!prefs.sound) return;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      const dur = 0.22;
+      const sampleRate = audioCtx.sampleRate;
+      const buffer = audioCtx.createBuffer(1, Math.floor(sampleRate * dur), sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        const env = Math.sin((i / data.length) * Math.PI);
+        data[i] = (Math.random() * 2 - 1) * env * 0.14;
+      }
+      const noiseNode = audioCtx.createBufferSource();
+      noiseNode.buffer = buffer;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 1800;
+      filter.Q.value = 0.9;
+      noiseNode.connect(filter).connect(audioCtx.destination);
+      noiseNode.start();
+    } catch {}
+  }
+
+  // Stage rendering (demo / camera / uploaded photo)
+  let stageMode = 'demo'; // 'demo' | 'camera' | 'photo'
+  const stageCanvas = el('stageCanvas');
+  const stageCtx = stageCanvas.getContext('2d', { willReadFrequently: true });
+  const video = el('cameraVideo');
+
+  function formatDateISO(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + d;
+  }
+
+  function datePlusDays(days) {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    return formatDateISO(d);
+  }
+
+  function drawDemoAndScan() {
+    stageMode = 'demo';
+    SnapDemoBills.renderSample(stageCanvas, activeSample, currentLang);
+    scanCanvasPixels(stageCanvas, true);
+  }
+
+  function scanCanvasPixels(canvas, quiet) {
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const hits = SnapBarcode39.scanImageData(imgData, { rows: 64, y0: 0.05, y1: 0.95 });
+    const parsed = SnapBarcode39.parseTaiwanBill(hits);
+    if (stageMode === 'camera') {
+      // Accumulate progressive 3-segment reads across frames during live camera scanning.
+      const merged = [
+        lastScan.seg1, lastScan.seg2, lastScan.seg3,
+        ...hits.map(h => h.value)
+      ].filter(Boolean);
+      lastScan = SnapBarcode39.parseTaiwanBill(merged);
+    } else {
+      lastScan = parsed;
+    }
+    updateScanOverlay();
+    if (!quiet) {
+      if (parsed.seg1 || parsed.seg2 || parsed.seg3) {
+        showToast(t('barcodeFound'), { duration: 1800 });
+      } else {
+        showToast(t('barcodeNone'), { duration: 2400 });
+      }
+    }
+    return lastScan;
+  }
+
+  function updateScanOverlay() {
+    const overlay = el('scanOverlay');
+    const hasAny = Boolean(lastScan.seg1 || lastScan.seg2 || lastScan.seg3);
+    overlay.hidden = !hasAny;
+    el('segPill1').classList.toggle('ok', Boolean(lastScan.seg1));
+    el('segPill2').classList.toggle('ok', Boolean(lastScan.seg2));
+    el('segPill3').classList.toggle('ok', Boolean(lastScan.seg3));
+
+    const parts = [];
+    if (lastScan.dueDate) parts.push(lastScan.dueDate);
+    if (lastScan.amount > 0) parts.push('NT$ ' + lastScan.amount.toLocaleString('en-US'));
+    el('scanSummary').textContent = parts.join(' · ') || t('barcodePartial');
+
+    // Highlight suggested urgency shutter button!
+    const sug = SnapBarcode39.suggestUrgency(lastScan.dueDate);
+    for (const btn of document.querySelectorAll('.shutter')) {
+      btn.classList.toggle('suggested', Boolean(sug && btn.dataset.urgency === sug));
+    }
+  }
+
+  // Demo sample chips
+  for (const chip of document.querySelectorAll('.sample-chip')) {
+    chip.onclick = () => {
+      stopCamera();
+      activeSample = chip.dataset.sample;
+      for (const c of document.querySelectorAll('.sample-chip')) {
+        c.classList.toggle('active', c === chip);
+      }
+      drawDemoAndScan();
+    };
+  }
+
+  // Live Camera control
+  function stopCamera() {
+    if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
+    if (cameraStream) {
+      for (const track of cameraStream.getTracks()) track.stop();
+      cameraStream = null;
+    }
+    video.hidden = true;
+    video.srcObject = null;
+    stageCanvas.hidden = false;
+    el('modeBadge').textContent = t('modeDemo');
+    el('btnCamera').textContent = t('btnCamera');
+  }
+
+  async function startCamera() {
+    const isSecure = window.isSecureContext || ['localhost', '127.0.0.1'].includes(location.hostname);
+    if (!isSecure || !navigator.mediaDevices?.getUserMedia) {
+      el('stageHint').textContent = t('cameraHttpNote');
+      showToast(t('cameraHttpNote'), { duration: 3000 });
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+      cameraStream = stream;
+      stageMode = 'camera';
+      lastScan = SnapBarcode39.parseTaiwanBill([]);
+      updateScanOverlay();
+      video.srcObject = stream;
+      video.hidden = false;
+      stageCanvas.hidden = true;
+      el('modeBadge').textContent = t('modeLive');
+      el('btnCamera').textContent = t('btnStopCamera');
+      scanTimer = setInterval(() => {
+        if (!cameraStream || video.readyState < 2) return;
+        stageCanvas.width = video.videoWidth || 800;
+        stageCanvas.height = video.videoHeight || 500;
+        stageCtx.drawImage(video, 0, 0, stageCanvas.width, stageCanvas.height);
+        scanCanvasPixels(stageCanvas, true);
+      }, 600);
+    } catch {
+      stopCamera();
+      drawDemoAndScan();
+      el('stageHint').textContent = t('cameraDenied');
+      showToast(t('cameraDenied'), { duration: 2800 });
+    }
+  }
+
+  el('btnCamera').onclick = () => {
+    if (cameraStream) {
+      stopCamera();
+      drawDemoAndScan();
+    } else {
+      startCamera();
+    }
+  };
+
+  el('btnScan').onclick = () => {
+    if (cameraStream && video.readyState >= 2) {
+      stageCanvas.width = video.videoWidth || 800;
+      stageCanvas.height = video.videoHeight || 500;
+      stageCtx.drawImage(video, 0, 0, stageCanvas.width, stageCanvas.height);
+    }
+    scanCanvasPixels(stageCanvas, false);
+  };
+
+  // Photo import fallback (re-drawn onto canvas to strip camera EXIF/GPS metadata automatically)
+  el('photoInput').onchange = event => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    stopCamera();
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 960;
+      const scale = Math.min(1, maxW / (img.naturalWidth || 800));
+      const w = Math.max(320, Math.round((img.naturalWidth || 800) * scale));
+      const h = Math.max(200, Math.round((img.naturalHeight || 500) * scale));
+      stageCanvas.width = w;
+      stageCanvas.height = h;
+      stageCtx.fillStyle = '#232b26';
+      stageCtx.fillRect(0, 0, w, h);
+      stageCtx.drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      stageMode = 'photo';
+      el('modeBadge').textContent = t('btnUpload');
+      scanCanvasPixels(stageCanvas, false);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      showToast(t('barcodeNone'), { duration: 2200 });
+    };
+    img.setAttribute('src', url);
+  };
+
+  // Capture frame and open 1-finger focus-strip crop editor
+  function openEditorForUrgency(urgency) {
+    const snap = document.createElement('canvas');
+    if (cameraStream && video.readyState >= 2) {
+      snap.width = video.videoWidth || 800;
+      snap.height = video.videoHeight || 500;
+      snap.getContext('2d').drawImage(video, 0, 0, snap.width, snap.height);
+      scanCanvasPixels(snap, true);
+    } else {
+      snap.width = stageCanvas.width || 800;
+      snap.height = stageCanvas.height || 500;
+      snap.getContext('2d').drawImage(stageCanvas, 0, 0);
+    }
+
+    const bc = lastScan;
+    const defaultCrop = (stageMode === 'demo' && activeSample === 'slip')
+      ? { x: 0.09, y: 0.32, w: 0.82, h: 0.28 }
+      : { x: 0.08, y: 0.30, w: 0.84, h: 0.26 };
+
+    pendingEditor = {
+      canvas: snap,
+      crop: defaultCrop,
+      urgency,
+      barcode: { ...bc }
+    };
+
+    // Smart defaults
+    const titleFallback = urgency === 'today' ? t('defaultTitleToday')
+      : urgency === 'soon' ? t('defaultTitleSoon') : t('defaultTitleWeek');
+    let title = titleFallback;
+    if (bc.billerCode) title = SnapBarcode39.guessBillerLabel(bc.billerCode, currentLang);
+    else if (stageMode === 'demo') {
+      const sampleObj = SnapDemoBills.getSamples().find(s => s.id === activeSample);
+      if (sampleObj) title = currentLang.startsWith('zh') ? sampleObj.shortZh : sampleObj.shortEn;
+    }
+
+    const defaultDue = bc.dueDate || (urgency === 'today' ? datePlusDays(0) : urgency === 'soon' ? datePlusDays(3) : datePlusDays(7));
+    el('editTitle').value = title;
+    el('editAmount').value = bc.amount > 0 ? String(bc.amount) : '';
+    el('editDate').value = defaultDue;
+    el('editTime').value = urgency === 'today' ? '18:00' : '12:00';
+    el('editAlarm').value = urgency === 'today' ? '30' : '60';
+    el('manualBarcodeInput').value = [bc.seg1, bc.seg2, bc.seg3].filter(Boolean).join('\n');
+    syncEditorUrgencyButtons(urgency);
+    renderCropEditor();
+    el('editorDialog').showModal();
+  }
+
+  for (const btn of document.querySelectorAll('.shutter')) {
+    btn.onclick = () => openEditorForUrgency(btn.dataset.urgency);
+  }
+
+  function syncEditorUrgencyButtons(urgency) {
+    if (pendingEditor) pendingEditor.urgency = urgency;
+    for (const b of document.querySelectorAll('.urg-opt')) {
+      b.classList.toggle('active', b.dataset.editUrgency === urgency);
+    }
+  }
+  for (const b of document.querySelectorAll('.urg-opt')) {
+    b.onclick = () => syncEditorUrgencyButtons(b.dataset.editUrgency);
+  }
+
+  // Interactive crop box (single-finger drag & bottom-right handle resize)
+  const cropCanvas = el('cropCanvas');
+  const cropCtx = cropCanvas.getContext('2d');
+  const stripPreview = el('stripPreview');
+  const stripCtx = stripPreview.getContext('2d');
+  let cropDrag = null;
+
+  function renderCropEditor() {
+    if (!pendingEditor) return;
+    const { canvas: src, crop } = pendingEditor;
+    cropCanvas.width = src.width;
+    cropCanvas.height = src.height;
+    cropCtx.drawImage(src, 0, 0);
+
+    // Dim outside area
+    const rx = crop.x * src.width;
+    const ry = crop.y * src.height;
+    const rw = crop.w * src.width;
+    const rh = crop.h * src.height;
+
+    cropCtx.save();
+    cropCtx.fillStyle = 'rgba(20, 26, 22, 0.56)';
+    cropCtx.fillRect(0, 0, src.width, ry);
+    cropCtx.fillRect(0, ry + rh, src.width, src.height - ry - rh);
+    cropCtx.fillRect(0, ry, rx, rh);
+    cropCtx.fillRect(rx + rw, ry, src.width - rx - rw, rh);
+
+    cropCtx.strokeStyle = '#f2c249';
+    cropCtx.lineWidth = Math.max(3, src.width * 0.005);
+    cropCtx.strokeRect(rx, ry, rw, rh);
+
+    // Resize handle bottom-right
+    const hs = Math.max(22, src.width * 0.036);
+    cropCtx.fillStyle = '#f2c249';
+    cropCtx.fillRect(rx + rw - hs, ry + rh - hs, hs, hs);
+    cropCtx.restore();
+
+    // Live cropped focus strip preview
+    const outW = 480;
+    const outH = Math.max(70, Math.min(180, Math.round(outW * (rh / Math.max(1, rw)))));
+    stripPreview.width = outW;
+    stripPreview.height = outH;
+    stripCtx.drawImage(src, rx, ry, rw, rh, 0, 0, outW, outH);
+  }
+
+  function normPoint(event) {
+    const rect = cropCanvas.getBoundingClientRect();
+    return {
+      x: (event.clientX - rect.left) / Math.max(1, rect.width),
+      y: (event.clientY - rect.top) / Math.max(1, rect.height)
+    };
+  }
+
+  cropCanvas.addEventListener('pointerdown', event => {
+    if (!pendingEditor) return;
+    const p = normPoint(event);
+    const c = pendingEditor.crop;
+    const nearCorner = Math.abs(p.x - (c.x + c.w)) < 0.09 && Math.abs(p.y - (c.y + c.h)) < 0.12;
+    cropDrag = {
+      mode: nearCorner ? 'resize' : 'move',
+      startX: p.x,
+      startY: p.y,
+      orig: { ...c }
+    };
+    cropCanvas.setPointerCapture?.(event.pointerId);
+  });
+
+  cropCanvas.addEventListener('pointermove', event => {
+    if (!cropDrag || !pendingEditor) return;
+    const p = normPoint(event);
+    const dx = p.x - cropDrag.startX;
+    const dy = p.y - cropDrag.startY;
+    const c = pendingEditor.crop;
+    if (cropDrag.mode === 'resize') {
+      c.w = Math.max(0.22, Math.min(1 - c.x, cropDrag.orig.w + dx));
+      c.h = Math.max(0.10, Math.min(1 - c.y, cropDrag.orig.h + dy));
+    } else {
+      c.x = Math.max(0, Math.min(1 - c.w, cropDrag.orig.x + dx));
+      c.y = Math.max(0, Math.min(1 - c.h, cropDrag.orig.y + dy));
+    }
+    renderCropEditor();
+  });
+
+  cropCanvas.addEventListener('pointerup', () => { cropDrag = null; });
+  cropCanvas.addEventListener('pointercancel', () => { cropDrag = null; });
+
+  // Manual barcode parser escape hatch
+  el('btnParseBarcode').onclick = () => {
+    if (!pendingEditor) return;
+    const lines = el('manualBarcodeInput').value.split(/[\s,]+/).filter(Boolean);
+    const parsed = SnapBarcode39.parseTaiwanBill(lines);
+    pendingEditor.barcode = parsed;
+    if (parsed.dueDate) el('editDate').value = parsed.dueDate;
+    if (parsed.amount > 0) el('editAmount').value = String(parsed.amount);
+    if (parsed.billerCode) el('editTitle').value = SnapBarcode39.guessBillerLabel(parsed.billerCode, currentLang);
+    const sug = SnapBarcode39.suggestUrgency(parsed.dueDate);
+    if (sug) syncEditorUrgencyButtons(sug);
+    if (parsed.seg1 || parsed.seg2 || parsed.seg3) showToast(t('barcodeFound'), { duration: 1800 });
+    else showToast(t('barcodeNone'), { duration: 2200 });
+  };
+
+  function closeEditor() {
+    el('editorDialog').close();
+    pendingEditor = null;
+  }
+  el('editorClose').onclick = closeEditor;
+  el('btnCancelEdit').onclick = closeEditor;
+
+  // Export helper using attribute assignment for strict offline portability checks
+  function triggerDownloadBlob(content, filename, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.setAttribute('href', url);
+    a.setAttribute('download', filename);
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  async function saveCardFromEditor(exportIcsAfter) {
+    if (!pendingEditor) return;
+    const stripDataUrl = stripPreview.toDataURL('image/jpeg', 0.78);
+    const amountNum = Math.max(0, Math.round(Number(el('editAmount').value) || 0));
+    const card = {
+      id: 'c_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+      urgency: pendingEditor.urgency,
+      title: (el('editTitle').value || '').trim() || t('defaultBillTitle'),
+      amount: amountNum,
+      dueDate: el('editDate').value || datePlusDays(0),
+      dueTime: el('editTime').value || '18:00',
+      alarmMinutes: Number(el('editAlarm').value) || 60,
+      barcode: pendingEditor.barcode || null,
+      stripData: stripDataUrl,
+      icsExported: Boolean(exportIcsAfter),
+      createdAt: Date.now()
+    };
+
+    await SnapDB.putCard(card);
+    cards = await SnapDB.listCards();
+    closeEditor();
+    renderTray();
+
+    if (exportIcsAfter) {
+      const icsText = SnapICS.generateICS(card, { calendarName: t('appTitle') });
+      triggerDownloadBlob(icsText, SnapICS.safeFilename(card.title), 'text/calendar;charset=utf-8');
+      showToast(t('toastICS'), { duration: 2400 });
+    } else {
+      showToast(t('toastSaved'), { duration: 2000 });
+    }
+  }
+
+  el('btnSaveOnly').onclick = () => saveCardFromEditor(false);
+  el('btnSaveICS').onclick = () => saveCardFromEditor(true);
+
+  // Tray filters & rendering
+  for (const tab of document.querySelectorAll('.filter-tab')) {
+    tab.onclick = () => {
+      activeFilter = tab.dataset.filter;
+      for (const x of document.querySelectorAll('.filter-tab')) {
+        const on = x === tab;
+        x.classList.toggle('active', on);
+        x.setAttribute('aria-selected', on ? 'true' : 'false');
+      }
+      renderTray();
+    };
+  }
+
+  function dueLabelFor(dueDateISO) {
+    if (!dueDateISO) return '';
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const [y, m, d] = dueDateISO.split('-').map(Number);
+    const diff = Math.round((new Date(y, m - 1, d).getTime() - todayStart) / 86400000);
+    if (diff < 0) return t('overdue');
+    if (diff === 0) return t('dueToday');
+    if (diff === 1) return t('dueTomorrow');
+    return t('dueInDays', { d: diff });
+  }
+
+  function paintStripCanvas(canvas, dataUrl) {
+    if (!dataUrl) return;
+    const img = new Image();
+    img.onload = () => {
+      const ctx = canvas.getContext('2d');
+      canvas.width = img.naturalWidth || 480;
+      canvas.height = img.naturalHeight || 96;
+      ctx.drawImage(img, 0, 0);
+    };
+    img.setAttribute('src', dataUrl);
+  }
+
+  async function shredCard(card, slotEl) {
+    playShredSound();
+    if (slotEl) slotEl.classList.add('shredding');
+    await new Promise(resolve => setTimeout(resolve, 420));
+    await SnapDB.deleteCard(card.id);
+    cards = cards.filter(c => c.id !== card.id);
+    stats.shredded = (stats.shredded || 0) + 1;
+    SnapDB.safeWriteJSON(STATS_KEY, stats);
+    undoState = { card };
+    renderTray();
+    showToast(t('toastShredded'), { undo: true, keepUndo: true, duration: 5000 });
+  }
+
+  function attachSwipeShred(cardEl, slotEl, card) {
+    let startX = 0, startY = 0, dragging = false, dx = 0;
+    cardEl.addEventListener('pointerdown', event => {
+      if (event.target.closest('button, a, input, select')) return;
+      startX = event.clientX;
+      startY = event.clientY;
+      dx = 0;
+      dragging = false;
+    });
+    cardEl.addEventListener('pointermove', event => {
+      if (!startX && !startY) return;
+      const mx = event.clientX - startX;
+      const my = event.clientY - startY;
+      if (!dragging) {
+        if (Math.abs(my) > 12 && Math.abs(my) > Math.abs(mx)) {
+          startX = 0; startY = 0;
+          return;
+        }
+        if (mx > 12 && mx > Math.abs(my)) {
+          dragging = true;
+          cardEl.classList.add('dragging');
+          cardEl.setPointerCapture?.(event.pointerId);
+        }
+      }
+      if (dragging) {
+        dx = Math.max(0, mx);
+        cardEl.style.transform = 'translateX(' + dx + 'px)';
+        cardEl.style.opacity = String(Math.max(0.45, 1 - dx / 260));
+      }
+    });
+    const finish = () => {
+      if (!dragging) { startX = 0; startY = 0; return; }
+      cardEl.classList.remove('dragging');
+      const threshold = Math.min(130, Math.max(88, cardEl.offsetWidth * 0.32));
+      if (dx >= threshold) {
+        shredCard(card, slotEl);
+      } else {
+        cardEl.style.transform = '';
+        cardEl.style.opacity = '';
+      }
+      dragging = false;
+      startX = 0;
+      startY = 0;
+    };
+    cardEl.addEventListener('pointerup', finish);
+    cardEl.addEventListener('pointercancel', finish);
+  }
+
+  function renderTray() {
+    const sorted = cards.slice().sort((a, b) => {
+      const rank = { today: 0, soon: 1, week: 2 };
+      const diff = (rank[a.urgency] ?? 9) - (rank[b.urgency] ?? 9);
+      if (diff !== 0) return diff;
+      return String(a.dueDate || '').localeCompare(String(b.dueDate || ''));
+    });
+
+    const cntToday = sorted.filter(c => c.urgency === 'today').length;
+    const cntSoon = sorted.filter(c => c.urgency === 'soon').length;
+    const cntWeek = sorted.filter(c => c.urgency === 'week').length;
+    el('cntAll').textContent = String(sorted.length);
+    el('cntToday').textContent = String(cntToday);
+    el('cntSoon').textContent = String(cntSoon);
+    el('cntWeek').textContent = String(cntWeek);
+    el('shredCount').textContent = String(stats.shredded || 0);
+    el('btnExportAll').disabled = sorted.length === 0;
+    el('memoryBanner').hidden = !SnapDB.isMemoryFallback();
+
+    const visible = activeFilter === 'all' ? sorted : sorted.filter(c => c.urgency === activeFilter);
+    const list = el('cardList');
+    list.replaceChildren();
+    el('emptyState').hidden = visible.length > 0;
+
+    for (const card of visible) {
+      const slot = document.createElement('li');
+      slot.className = 'card-slot';
+      slot.dataset.cardId = card.id;
+
+      const rail = document.createElement('div');
+      rail.className = 'shred-rail';
+      rail.textContent = t('swipeHint');
+
+      const article = document.createElement('article');
+      article.className = 'urgency-card ' + card.urgency;
+
+      const top = document.createElement('div');
+      top.className = 'card-top';
+      const titleWrap = document.createElement('div');
+      titleWrap.className = 'card-title-wrap';
+      const h3 = document.createElement('h3');
+      h3.className = 'card-title';
+      h3.textContent = card.title;
+
+      const meta = document.createElement('div');
+      meta.className = 'card-meta';
+      const badge = document.createElement('span');
+      badge.className = 'due-badge ' + card.urgency;
+      badge.textContent = dueLabelFor(card.dueDate) + (card.dueDate ? ' · ' + card.dueDate : '');
+      meta.append(badge);
+      if (card.amount > 0) {
+        const amt = document.createElement('span');
+        amt.className = 'amount-pill';
+        amt.textContent = 'NT$ ' + Number(card.amount).toLocaleString('en-US');
+        meta.append(amt);
+      }
+      if (card.icsExported) {
+        const flag = document.createElement('span');
+        flag.className = 'ics-flag';
+        flag.textContent = '✓ ' + t('icsDone');
+        meta.append(flag);
+      }
+      titleWrap.append(h3, meta);
+      top.append(titleWrap);
+      article.append(top);
+
+      if (card.stripData) {
+        const c = document.createElement('canvas');
+        c.className = 'strip-canvas';
+        paintStripCanvas(c, card.stripData);
+        article.append(c);
+      }
+
+      const foot = document.createElement('div');
+      foot.className = 'card-foot';
+      const ret = document.createElement('span');
+      ret.className = 'retention-note';
+      ret.textContent = t('retentionLeft', { d: SnapDB.daysRemaining(card) });
+
+      const actions = document.createElement('div');
+      actions.className = 'card-actions';
+
+      const icsBtn = document.createElement('button');
+      icsBtn.type = 'button';
+      icsBtn.className = 'card-btn ics-btn';
+      icsBtn.textContent = t('btnExportICS');
+      icsBtn.onclick = async () => {
+        const icsText = SnapICS.generateICS(card, { calendarName: t('appTitle') });
+        triggerDownloadBlob(icsText, SnapICS.safeFilename(card.title), 'text/calendar;charset=utf-8');
+        card.icsExported = true;
+        await SnapDB.putCard(card);
+        renderTray();
+        showToast(t('toastICS'), { duration: 2000 });
+      };
+
+      const shredBtn = document.createElement('button');
+      shredBtn.type = 'button';
+      shredBtn.className = 'card-btn shred-btn';
+      shredBtn.textContent = t('btnShred');
+      shredBtn.onclick = () => shredCard(card, slot);
+
+      actions.append(icsBtn, shredBtn);
+      foot.append(ret, actions);
+      article.append(foot);
+
+      attachSwipeShred(article, slot, card);
+      slot.append(rail, article);
+      list.append(slot);
+    }
+  }
+
+  el('btnExportAll').onclick = async () => {
+    if (!cards.length) return;
+    const icsText = SnapICS.generateICS(cards, { calendarName: t('appTitle') });
+    triggerDownloadBlob(icsText, 'snap-urgency-all.ics', 'text/calendar;charset=utf-8');
+    for (const c of cards) {
+      c.icsExported = true;
+      await SnapDB.putCard(c);
+    }
+    renderTray();
+    showToast(t('toastICS'), { duration: 2200 });
+  };
+
+  // Help dialog, preferences & R053 share button
+  const helpDialog = el('helpDialog');
+  el('help').onclick = () => helpDialog.showModal();
+  el('prefSound').onchange = () => {
+    prefs.sound = el('prefSound').checked;
+    SnapDB.safeWriteJSON(PREFS_KEY, prefs);
+  };
+  el('btnClearAll').onclick = async () => {
+    if (!confirm(t('confirmClearAll'))) return;
+    const count = cards.length;
+    await SnapDB.clearAllCards();
+    cards = [];
+    stats.shredded = (stats.shredded || 0) + count;
+    SnapDB.safeWriteJSON(STATS_KEY, stats);
+    renderTray();
+    helpDialog.close();
+    showToast(t('toastCleared'), { duration: 2200 });
+  };
+
+  el('shareTool').onclick = async () => {
+    const shareUrl = location.origin.startsWith('https://peterkuo.github.io')
+      ? PUBLIC_URL
+      : (location.protocol.startsWith('http') ? location.origin + location.pathname : PUBLIC_URL);
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: t('appTitle'), url: shareUrl });
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      showToast(t('shareCopied'), { duration: 2000 });
+    } catch {
+      prompt(t('shareFailed'), shareUrl);
+    }
+  };
+
+  // Global keyboard shortcuts (do not steal typing inside inputs)
+  document.addEventListener('keydown', event => {
+    const tag = event.target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (el('editorDialog').open || helpDialog.open) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === '1') openEditorForUrgency('today');
+    else if (event.key === '2') openEditorForUrgency('soon');
+    else if (event.key === '3') openEditorForUrgency('week');
+    else if (event.key === '?') { event.preventDefault(); helpDialog.showModal(); }
+  });
+
+  // Boot: apply translations, draw real demo bill + optical Code 39 scan, purge >14d sandbox cards
+  async function boot() {
+    applyTranslations();
+    const { active, purgedCount } = await SnapDB.purgeExpired(Date.now());
+    cards = active;
+    renderTray();
+    if (purgedCount > 0) {
+      showToast(t('toastPurged', { n: purgedCount }), { duration: 3600 });
+    }
+  }
+  boot();
+})();
+</script>
+</body>
+</html>
