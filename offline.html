@@ -154,7 +154,10 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   align-items: start;
 }
 @media (max-width: 860px) {
-  .workspace { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  :root { --top-gap: 16px; }
+  .workspace { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .stage-panel, .tray-panel { padding: 12px; gap: 8px; }
+  .stage-frame { aspect-ratio: 16 / 9; }
 }
 
 .stage-panel, .tray-panel {
@@ -233,7 +236,19 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   font-variant-numeric: tabular-nums;
 }
 .seg-pill.ok { background: #3b825e; color: #fff; }
-.scan-summary { font-weight: 600; font-variant-numeric: tabular-nums; }
+.scan-summary { font-weight: 600; font-variant-numeric: tabular-nums; margin-inline-end: auto; }
+.scan-reset-btn {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 6px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fffef9;
+  font-size: 1rem;
+  line-height: 1;
+}
+.scan-reset-btn[hidden] { display: none; }
 
 .stage-hint {
   margin: 0;
@@ -273,10 +288,15 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .sample-bar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
   gap: 6px;
 }
+.sample-bar::-webkit-scrollbar { display: none; }
+.sample-bar[hidden] { display: none; }
 .sample-chip {
+  flex: 0 0 auto;
   min-height: 36px;
   padding: 5px 10px;
   border-radius: 999px;
@@ -284,6 +304,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   background: transparent;
   color: var(--muted);
   border: 1px solid var(--line-strong);
+  white-space: nowrap;
 }
 .sample-chip.active {
   background: var(--ink);
@@ -358,6 +379,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   background: transparent;
   border-color: var(--line-strong);
 }
+.ghost-btn[hidden] { display: none; }
 
 .memory-banner {
   padding: 8px 12px;
@@ -513,12 +535,16 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 
 .strip-canvas {
-  width: 100%;
-  max-height: 76px;
+  width: auto;
+  max-width: 100%;
+  max-height: 96px;
+  height: auto;
+  margin-inline: auto;
   border-radius: 8px;
   border: 1px solid var(--line);
   background: #ece9de;
   display: block;
+  cursor: pointer;
 }
 
 .card-foot {
@@ -539,11 +565,16 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   margin-inline-start: auto;
 }
 .card-btn {
-  min-height: 36px;
-  padding: 5px 10px;
+  min-height: 44px;
+  padding: 6px 11px;
   border-radius: 10px;
   font-size: 0.8rem;
   font-weight: 600;
+}
+.card-btn.edit-btn {
+  background: #f0ede2;
+  color: var(--ink);
+  border-color: var(--line-strong);
 }
 .card-btn.ics-btn {
   background: var(--accent);
@@ -604,6 +635,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   cursor: crosshair;
 }
 .field-hint { margin: 6px 0 10px; font-size: 0.82rem; color: var(--muted); }
+.crop-stage[hidden], .field-hint[hidden] { display: none; }
 .preview-strip-wrap {
   display: flex;
   flex-direction: column;
@@ -612,12 +644,18 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 .field-label { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
 #stripPreview {
-  width: 100%;
-  max-height: 84px;
+  width: auto;
+  max-width: 100%;
+  max-height: 96px;
+  height: auto;
+  margin-inline: auto;
   border-radius: 8px;
   border: 1px solid var(--line);
   background: #ece9de;
   display: block;
+}
+#stripPreview.is-zoomed {
+  max-height: 220px;
 }
 
 .urgency-picker {
@@ -753,12 +791,15 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.78rem; }
 #allVersions { width: 100%; margin-top: 4px; cursor: pointer; }
 #versions [hidden] { display: none; }
 
-/* Toast */
+/* Toast (Top Layer popover-aware) */
 .toast {
   position: fixed;
+  inset: auto;
   left: 50%;
   bottom: max(18px, env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
+  margin: 0;
+  border: 0;
   max-width: min(92vw, 30rem);
   padding: 10px 14px;
   border-radius: 999px;
@@ -812,7 +853,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.78rem; }
       <div class="brand">
         <strong id="appTitle">SnapUrgency</strong>
         <span class="meta-line" dir="ltr">
-          <small id="version">v001 · Beta</small>
+          <small id="version">v002 · Beta</small>
           <span class="byline">by TaiOne</span>
         </span>
       </div>
@@ -831,19 +872,19 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.78rem; }
           <span id="modeBadge" class="mode-badge" data-text="modeDemo">Demo mode</span>
           <div id="scanOverlay" class="scan-overlay" hidden>
             <div class="seg-pills" dir="ltr">
-              <span id="segPill1" class="seg-pill" data-text="segBadge1">S1</span>
-              <span id="segPill2" class="seg-pill" data-text="segBadge2">S2</span>
-              <span id="segPill3" class="seg-pill" data-text="segBadge3">S3</span>
+              <span id="segPill1" class="seg-pill" data-text="segBadge1">Date</span>
+              <span id="segPill2" class="seg-pill" data-text="segBadge2">Acct</span>
+              <span id="segPill3" class="seg-pill" data-text="segBadge3">Amt</span>
             </div>
             <span id="scanSummary" class="scan-summary"></span>
+            <button id="btnResetScan" type="button" class="scan-reset-btn" aria-label="Rescan" hidden>×</button>
           </div>
         </div>
 
-        <p id="stageHint" class="stage-hint" data-text="scanHint">Point at a Taiwan 3-segment Code 39 bill barcode or snap any paper slip.</p>
+        <p id="stageHint" class="stage-hint" data-text="scanHint">Local Taiwan 3-segment bill scanner (zero upload) — or snap any paper deadline.</p>
 
         <div class="stage-actions">
-          <button id="btnCamera" type="button" class="chip-btn primary-chip" data-text="btnCamera">Open camera</button>
-          <button id="btnScan" type="button" class="chip-btn" data-text="btnScan">Scan barcode</button>
+          <button id="btnCamera" type="button" class="chip-btn" data-text="btnCamera">Open camera</button>
           <label class="chip-btn file-chip" for="photoInput">
             <span data-text="btnUpload">Import photo</span>
             <input id="photoInput" type="file" accept="image/*" capture="environment">
@@ -881,7 +922,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.78rem; }
           <h2 id="trayHeading" data-text="trayTitle">Urgency Tray</h2>
           <div class="tray-stats">
             <span class="shred-stat"><span data-text="shreddedCount">Shredded</span> <bdi id="shredCount" dir="ltr">0</bdi></span>
-            <button id="btnExportAll" type="button" class="ghost-btn" data-text="exportAll" disabled>Export all .ics</button>
+            <button id="btnExportAll" type="button" class="ghost-btn" data-text="exportAll" hidden>Export all .ics</button>
           </div>
         </div>
 
@@ -910,10 +951,10 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.78rem; }
       <button id="editorClose" type="button" aria-label="Close">×</button>
     </form>
 
-    <div class="crop-stage">
+    <div id="cropStageWrap" class="crop-stage">
       <canvas id="cropCanvas" width="800" height="500"></canvas>
     </div>
-    <p class="field-hint" data-text="cropHint">Drag inside the box or its corner handle to keep only the key line (no OCR needed).</p>
+    <p id="cropHintText" class="field-hint" data-text="cropHint">Drag inside the box or its corner handle to keep only the key line (no OCR needed).</p>
 
     <div class="preview-strip-wrap">
       <span class="field-label" data-text="stripPreviewLabel">Saved focus strip</span>
@@ -944,7 +985,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.78rem; }
         <input id="editTime" type="time">
       </label>
       <label class="field">
-        <span data-text="fieldAlarm">Calendar alarm (VALARM)</span>
+        <span data-text="fieldAlarm">Calendar reminder</span>
         <select id="editAlarm">
           <option value="0" data-text="alarm0">At deadline</option>
           <option value="30" data-text="alarm30">30 min before</option>
@@ -963,7 +1004,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.78rem; }
     <div class="editor-actions">
       <button id="btnCancelEdit" type="button" class="chip-btn" data-text="btnCancel">Cancel</button>
       <button id="btnSaveOnly" type="button" class="chip-btn" data-text="btnSaveOnly">Save to tray</button>
-      <button id="btnSaveICS" type="button" class="chip-btn primary-action" data-text="btnSaveICS">Save &amp; export .ics</button>
+      <button id="btnSaveICS" type="button" class="chip-btn primary-action" data-text="btnSaveICS">Save &amp; calendar (.ics)</button>
     </div>
   </dialog>
 
@@ -1023,12 +1064,12 @@ SOFTWARE.</pre></details>
     </footer>
   </dialog>
 
-  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+  <div id="toast" class="toast" role="status" aria-live="polite" popover="manual" hidden>
     <span id="toastMsg"></span>
     <button id="toastUndo" type="button" data-text="btnUndo" hidden>Undo</button>
   </div>
 <script>
-const RELEASE = 'v001';
+const RELEASE = 'v002';
 </script>
 <script>
 'use strict';
@@ -1088,12 +1129,14 @@ const messages = {
     "shutterSoonSub": "Due in 3d",
     "shutterWeek": "This Week",
     "shutterWeekSub": "Due in 7d",
-    "scanHint": "Point at a Taiwan 3-segment Code 39 bill barcode or snap any paper slip.",
+    "scanHint": "Local Taiwan 3-segment bill scanner (zero upload) — or snap any paper deadline.",
     "cameraDenied": "Camera unavailable — switched to interactive Demo Mode. You can also import a photo.",
     "cameraHttpNote": "Live camera requires HTTPS (or localhost). Demo Mode and photo import work everywhere.",
-    "segBadge1": "S1",
-    "segBadge2": "S2",
-    "segBadge3": "S3",
+    "segBadge1": "Date",
+    "segBadge2": "Acct",
+    "segBadge3": "Amt",
+    "btnResetScan": "Clear scan & rescan",
+    "toastScanReset": "Scan cleared — point at the next bill.",
     "barcodeFound": "Barcode detected",
     "barcodePartial": "Partial barcode",
     "barcodeNone": "No barcode found — snap to crop focus strip manually.",
@@ -1108,13 +1151,14 @@ const messages = {
     "emptyTitle": "Tray is clear",
     "emptyBody": "Tap a red, amber, or blue shutter button to trap a paper deadline. Nothing enters your Photos album.",
     "editorTitle": "Focus Strip & Alarm",
+    "editorEditTitle": "Edit Card & Focus Strip",
     "cropHint": "Drag inside the box or its corner handle to keep only the key line (no OCR needed).",
     "stripPreviewLabel": "Saved focus strip",
     "fieldTitle": "Title",
     "fieldAmount": "Amount (NT$)",
     "fieldDueDate": "Due date",
     "fieldDueTime": "Time",
-    "fieldAlarm": "Calendar alarm (VALARM)",
+    "fieldAlarm": "Calendar reminder",
     "alarm0": "At deadline",
     "alarm30": "30 min before",
     "alarm60": "1 hour before",
@@ -1124,8 +1168,9 @@ const messages = {
     "btnParseBarcode": "Parse codes",
     "btnCancel": "Cancel",
     "btnSaveOnly": "Save to tray",
-    "btnSaveICS": "Save & export .ics",
-    "btnExportICS": ".ics",
+    "btnSaveICS": "Save & calendar (.ics)",
+    "btnEdit": "Edit",
+    "btnExportICS": "Calendar",
     "icsDone": "ICS sent",
     "btnShred": "Shred",
     "swipeHint": "Swipe right → shred",
@@ -1214,12 +1259,14 @@ const messages = {
     "shutterSoonSub": "3 日內處理",
     "shutterWeek": "本週",
     "shutterWeekSub": "7 日內處理",
-    "scanHint": "對準台灣超商三段式 Code 39 帳單條碼，或直接拍任何紙本效期。",
+    "scanHint": "免上傳秒讀台灣超商三段帳單條碼，或直接拍任何紙本效期。",
     "cameraDenied": "無法開啟相機，已切換至互動示範模式，也可直接匯入照片。",
     "cameraHttpNote": "即時相機需要 HTTPS 或 localhost 環境；示範模式與匯入照片隨時可用。",
-    "segBadge1": "段1",
-    "segBadge2": "段2",
-    "segBadge3": "段3",
+    "segBadge1": "日期碼",
+    "segBadge2": "帳號碼",
+    "segBadge3": "金額碼",
+    "btnResetScan": "清除重掃下一張",
+    "toastScanReset": "已清除條碼暫存，請對準下一張帳單。",
     "barcodeFound": "已解析帳單條碼",
     "barcodePartial": "已讀到部分條碼",
     "barcodeNone": "未偵測到條碼，拍照後可直接框選重點條。",
@@ -1234,13 +1281,14 @@ const messages = {
     "emptyTitle": "匣內清空，安心！",
     "emptyBody": "按下紅、黃、藍快門即可接住實體死線；所有影像只留在沙盒，絕不污染相簿。",
     "editorTitle": "框選重點條與鬧鐘",
+    "editorEditTitle": "編輯卡片與檢視重點條",
     "cropHint": "拖曳框內或右下角把手，只留最重要的日期或金額條（免 OCR）。",
     "stripPreviewLabel": "保留的重點條預覽",
     "fieldTitle": "標題",
     "fieldAmount": "金額（NT$）",
     "fieldDueDate": "繳費／死線日期",
     "fieldDueTime": "提醒時間",
-    "fieldAlarm": "行事曆鬧鐘（VALARM）",
+    "fieldAlarm": "行事曆提前提醒",
     "alarm0": "準時提醒",
     "alarm30": "提前 30 分鐘",
     "alarm60": "提前 1 小時",
@@ -1250,8 +1298,9 @@ const messages = {
     "btnParseBarcode": "解析條碼",
     "btnCancel": "取消",
     "btnSaveOnly": "僅存入匣內",
-    "btnSaveICS": "存入並匯出 .ics",
-    "btnExportICS": ".ics",
+    "btnSaveICS": "存入並加入行事曆 (.ics)",
+    "btnEdit": "編輯",
+    "btnExportICS": "加入行事曆",
     "icsDone": "已匯出",
     "btnShred": "碎紙",
     "swipeHint": "右滑 → 碎紙銷帳",
@@ -1340,12 +1389,14 @@ const messages = {
     "shutterSoonSub": "3 日内处理",
     "shutterWeek": "本周",
     "shutterWeekSub": "7 日内处理",
-    "scanHint": "对准三段式 Code 39 账单条码，或直接拍任意纸质截止日期。",
+    "scanHint": "免上传本机秒读三段账单条码，或直接拍任意纸质截止日期。",
     "cameraDenied": "无法打开相机，已切换至演示模式，也可导入照片。",
     "cameraHttpNote": "实时相机需要 HTTPS 或 localhost；演示模式与导入照片随时可用。",
-    "segBadge1": "段1",
-    "segBadge2": "段2",
-    "segBadge3": "段3",
+    "segBadge1": "日期码",
+    "segBadge2": "账号码",
+    "segBadge3": "金额码",
+    "btnResetScan": "清除重扫下一张",
+    "toastScanReset": "已清除条码暂存，请对准下一张账单。",
     "barcodeFound": "已解析账单条码",
     "barcodePartial": "已读取部分条码",
     "barcodeNone": "未检测到条码，拍照后可直接框选重点条。",
@@ -1360,13 +1411,14 @@ const messages = {
     "emptyTitle": "匣内已清空",
     "emptyBody": "按红、黄、蓝快门留住纸质截止日，影像隔离在本机沙盒，不进相册。",
     "editorTitle": "框选重点条与闹钟",
+    "editorEditTitle": "编辑卡片与查看重点条",
     "cropHint": "拖动框内或右下角把手，只保留关键日期或金额条（免 OCR）。",
     "stripPreviewLabel": "重点条预览",
     "fieldTitle": "标题",
     "fieldAmount": "金额（NT$）",
     "fieldDueDate": "截止日期",
     "fieldDueTime": "提醒时间",
-    "fieldAlarm": "日历闹钟（VALARM）",
+    "fieldAlarm": "日历提前提醒",
     "alarm0": "准时提醒",
     "alarm30": "提前 30 分钟",
     "alarm60": "提前 1 小时",
@@ -1376,8 +1428,9 @@ const messages = {
     "btnParseBarcode": "解析条码",
     "btnCancel": "取消",
     "btnSaveOnly": "仅存入匣内",
-    "btnSaveICS": "存入并导出 .ics",
-    "btnExportICS": ".ics",
+    "btnSaveICS": "存入并加入日历 (.ics)",
+    "btnEdit": "编辑",
+    "btnExportICS": "加入日历",
     "icsDone": "已导出",
     "btnShred": "碎纸",
     "swipeHint": "右滑 → 碎纸销毁",
@@ -2710,6 +2763,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     el('help').setAttribute('aria-label', t('help'));
     el('close').setAttribute('aria-label', t('close'));
     el('editorClose').setAttribute('aria-label', t('close'));
+    el('btnResetScan')?.setAttribute('aria-label', t('btnResetScan'));
     el('moreApps')?.setAttribute('aria-label', t('moreAppsAria'));
     el('manualBarcodeInput').placeholder = t('manualBarcodePlaceholder');
     for (const node of document.querySelectorAll('[data-text]')) {
@@ -2718,9 +2772,11 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     for (const node of document.querySelectorAll('[data-rich]')) {
       renderRichParagraph(node, t(node.dataset.rich));
     }
-    el('modeBadge').textContent = cameraStream ? t('modeLive') : t('modeDemo');
+    el('modeBadge').textContent = cameraStream ? t('modeLive') : (stageMode === 'photo' ? t('btnUpload') : t('modeDemo'));
     el('btnCamera').textContent = cameraStream ? t('btnStopCamera') : t('btnCamera');
+    el('btnCamera').classList.toggle('primary-chip', Boolean(cameraStream));
     el('prefSound').checked = Boolean(prefs.sound);
+    if (pendingEditor?.isEdit) el('editorHeading').textContent = t('editorEditTitle');
     if (!cameraStream && !pendingEditor && stageMode === 'demo') {
       drawDemoAndScan();
     }
@@ -2743,7 +2799,16 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
   };
   window.addEventListener('languagechange', () => { if (!langChoice) applyTranslations(); });
 
-  // Toast helper
+  // Toast helper (Top Layer popover-aware so it stays visible above <dialog>)
+  function hideToast() {
+    const toast = el('toast');
+    if (typeof toast.hidePopover === 'function') {
+      try { toast.hidePopover(); } catch {}
+    }
+    toast.hidden = true;
+    el('toastUndo').hidden = true;
+  }
+
   function showToast(message, opts) {
     clearTimeout(toastTimer);
     const toast = el('toast');
@@ -2756,9 +2821,11 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
       undoBtn.hidden = true;
     }
     toast.hidden = false;
+    if (typeof toast.showPopover === 'function') {
+      try { toast.showPopover(); } catch {}
+    }
     toastTimer = setTimeout(() => {
-      toast.hidden = true;
-      undoBtn.hidden = true;
+      hideToast();
       if (undoState && !opts?.keepUndo) {
         undoState = null;
       }
@@ -2767,15 +2834,16 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
 
   el('toastUndo').onclick = async () => {
     if (!undoState) return;
-    const restored = undoState.card;
+    const restoredList = undoState.cards || (undoState.card ? [undoState.card] : []);
     undoState = null;
     clearTimeout(toastTimer);
-    el('toast').hidden = true;
-    el('toastUndo').hidden = true;
-    await SnapDB.putCard(restored);
+    hideToast();
+    for (const restored of restoredList) {
+      await SnapDB.putCard(restored);
+    }
     cards = await SnapDB.listCards();
-    if (stats.shredded > 0) {
-      stats.shredded -= 1;
+    if (stats.shredded >= restoredList.length) {
+      stats.shredded -= restoredList.length;
       SnapDB.safeWriteJSON(STATS_KEY, stats);
     }
     renderTray();
@@ -2828,8 +2896,14 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     return formatDateISO(d);
   }
 
+  function syncSampleBar() {
+    el('sampleBar').hidden = stageMode !== 'demo';
+  }
+
   function drawDemoAndScan() {
     stageMode = 'demo';
+    el('stageHint').textContent = t('scanHint');
+    syncSampleBar();
     SnapDemoBills.renderSample(stageCanvas, activeSample, currentLang);
     scanCanvasPixels(stageCanvas, true);
   }
@@ -2872,6 +2946,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     if (lastScan.dueDate) parts.push(lastScan.dueDate);
     if (lastScan.amount > 0) parts.push('NT$ ' + lastScan.amount.toLocaleString('en-US'));
     el('scanSummary').textContent = parts.join(' · ') || t('barcodePartial');
+    el('btnResetScan').hidden = !(stageMode === 'camera' && hasAny);
 
     // Highlight suggested urgency shutter button!
     const sug = SnapBarcode39.suggestUrgency(lastScan.dueDate);
@@ -2893,8 +2968,23 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
   }
 
   // Live Camera control
-  function stopCamera() {
+  function pauseScanLoop() {
     if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
+  }
+
+  function startScanLoop() {
+    if (!cameraStream || scanTimer) return;
+    scanTimer = setInterval(() => {
+      if (!cameraStream || video.readyState < 2) return;
+      stageCanvas.width = video.videoWidth || 800;
+      stageCanvas.height = video.videoHeight || 500;
+      stageCtx.drawImage(video, 0, 0, stageCanvas.width, stageCanvas.height);
+      scanCanvasPixels(stageCanvas, true);
+    }, 600);
+  }
+
+  function stopCamera() {
+    pauseScanLoop();
     if (cameraStream) {
       for (const track of cameraStream.getTracks()) track.stop();
       cameraStream = null;
@@ -2904,6 +2994,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     stageCanvas.hidden = false;
     el('modeBadge').textContent = t('modeDemo');
     el('btnCamera').textContent = t('btnCamera');
+    el('btnCamera').classList.remove('primary-chip');
   }
 
   async function startCamera() {
@@ -2920,6 +3011,8 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
       });
       cameraStream = stream;
       stageMode = 'camera';
+      syncSampleBar();
+      el('stageHint').textContent = t('scanHint');
       lastScan = SnapBarcode39.parseTaiwanBill([]);
       updateScanOverlay();
       video.srcObject = stream;
@@ -2927,13 +3020,8 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
       stageCanvas.hidden = true;
       el('modeBadge').textContent = t('modeLive');
       el('btnCamera').textContent = t('btnStopCamera');
-      scanTimer = setInterval(() => {
-        if (!cameraStream || video.readyState < 2) return;
-        stageCanvas.width = video.videoWidth || 800;
-        stageCanvas.height = video.videoHeight || 500;
-        stageCtx.drawImage(video, 0, 0, stageCanvas.width, stageCanvas.height);
-        scanCanvasPixels(stageCanvas, true);
-      }, 600);
+      el('btnCamera').classList.add('primary-chip');
+      startScanLoop();
     } catch {
       stopCamera();
       drawDemoAndScan();
@@ -2951,13 +3039,10 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     }
   };
 
-  el('btnScan').onclick = () => {
-    if (cameraStream && video.readyState >= 2) {
-      stageCanvas.width = video.videoWidth || 800;
-      stageCanvas.height = video.videoHeight || 500;
-      stageCtx.drawImage(video, 0, 0, stageCanvas.width, stageCanvas.height);
-    }
-    scanCanvasPixels(stageCanvas, false);
+  el('btnResetScan').onclick = () => {
+    lastScan = SnapBarcode39.parseTaiwanBill([]);
+    updateScanOverlay();
+    showToast(t('toastScanReset'), { duration: 1800 });
   };
 
   // Photo import fallback (re-drawn onto canvas to strip camera EXIF/GPS metadata automatically)
@@ -2980,6 +3065,8 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
       stageCtx.drawImage(img, 0, 0, w, h);
       URL.revokeObjectURL(url);
       stageMode = 'photo';
+      syncSampleBar();
+      el('stageHint').textContent = t('scanHint');
       el('modeBadge').textContent = t('btnUpload');
       scanCanvasPixels(stageCanvas, false);
     };
@@ -2992,6 +3079,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
 
   // Capture frame and open 1-finger focus-strip crop editor
   function openEditorForUrgency(urgency) {
+    pauseScanLoop();
     const snap = document.createElement('canvas');
     if (cameraStream && video.readyState >= 2) {
       snap.width = video.videoWidth || 800;
@@ -3010,11 +3098,17 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
       : { x: 0.08, y: 0.30, w: 0.84, h: 0.26 };
 
     pendingEditor = {
+      isEdit: false,
       canvas: snap,
       crop: defaultCrop,
       urgency,
       barcode: { ...bc }
     };
+
+    el('editorHeading').textContent = t('editorTitle');
+    el('cropStageWrap').hidden = false;
+    el('cropHintText').hidden = false;
+    stripPreview.classList.remove('is-zoomed');
 
     // Smart defaults
     const titleFallback = urgency === 'today' ? t('defaultTitleToday')
@@ -3035,6 +3129,40 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     el('manualBarcodeInput').value = [bc.seg1, bc.seg2, bc.seg3].filter(Boolean).join('\n');
     syncEditorUrgencyButtons(urgency);
     renderCropEditor();
+    el('editorDialog').showModal();
+  }
+
+  // Edit an existing tray card & zoom-inspect its saved focus strip
+  function openEditorForCard(card) {
+    pauseScanLoop();
+    const bc = card.barcode ? { ...card.barcode } : SnapBarcode39.parseTaiwanBill([]);
+    pendingEditor = {
+      isEdit: true,
+      existingCard: card,
+      urgency: card.urgency || 'today',
+      barcode: bc
+    };
+
+    el('editorHeading').textContent = t('editorEditTitle');
+    el('cropStageWrap').hidden = true;
+    el('cropHintText').hidden = true;
+    stripPreview.classList.add('is-zoomed');
+
+    if (card.stripData) {
+      paintStripCanvas(stripPreview, card.stripData);
+    } else {
+      stripPreview.width = 480;
+      stripPreview.height = 80;
+      stripCtx.clearRect(0, 0, stripPreview.width, stripPreview.height);
+    }
+
+    el('editTitle').value = card.title || '';
+    el('editAmount').value = card.amount > 0 ? String(card.amount) : '';
+    el('editDate').value = card.dueDate || datePlusDays(0);
+    el('editTime').value = card.dueTime || '18:00';
+    el('editAlarm').value = String(Number.isFinite(Number(card.alarmMinutes)) ? Number(card.alarmMinutes) : 60);
+    el('manualBarcodeInput').value = [bc.seg1, bc.seg2, bc.seg3].filter(Boolean).join('\n');
+    syncEditorUrgencyButtons(pendingEditor.urgency);
     el('editorDialog').showModal();
   }
 
@@ -3154,9 +3282,14 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
   };
 
   function closeEditor() {
-    el('editorDialog').close();
+    if (el('editorDialog').open) el('editorDialog').close();
     pendingEditor = null;
+    if (cameraStream) startScanLoop();
   }
+  el('editorDialog').addEventListener('close', () => {
+    pendingEditor = null;
+    if (cameraStream) startScanLoop();
+  });
   el('editorClose').onclick = closeEditor;
   el('btnCancelEdit').onclick = closeEditor;
 
@@ -3175,20 +3308,23 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
 
   async function saveCardFromEditor(exportIcsAfter) {
     if (!pendingEditor) return;
-    const stripDataUrl = stripPreview.toDataURL('image/jpeg', 0.78);
+    const prev = pendingEditor.isEdit ? pendingEditor.existingCard : null;
+    const stripDataUrl = prev ? prev.stripData : stripPreview.toDataURL('image/jpeg', 0.78);
     const amountNum = Math.max(0, Math.round(Number(el('editAmount').value) || 0));
+    const rawAlarm = Number(el('editAlarm').value);
+    const alarmMinutes = Number.isFinite(rawAlarm) ? rawAlarm : 60;
     const card = {
-      id: 'c_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+      id: prev ? prev.id : ('c_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6)),
       urgency: pendingEditor.urgency,
       title: (el('editTitle').value || '').trim() || t('defaultBillTitle'),
       amount: amountNum,
       dueDate: el('editDate').value || datePlusDays(0),
       dueTime: el('editTime').value || '18:00',
-      alarmMinutes: Number(el('editAlarm').value) || 60,
+      alarmMinutes,
       barcode: pendingEditor.barcode || null,
       stripData: stripDataUrl,
-      icsExported: Boolean(exportIcsAfter),
-      createdAt: Date.now()
+      icsExported: Boolean(exportIcsAfter || prev?.icsExported),
+      createdAt: prev ? prev.createdAt : Date.now()
     };
 
     await SnapDB.putCard(card);
@@ -3322,7 +3458,8 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     el('cntSoon').textContent = String(cntSoon);
     el('cntWeek').textContent = String(cntWeek);
     el('shredCount').textContent = String(stats.shredded || 0);
-    el('btnExportAll').disabled = sorted.length === 0;
+    el('btnExportAll').hidden = sorted.length < 2;
+    el('btnExportAll').disabled = sorted.length < 2;
     el('memoryBanner').hidden = !SnapDB.isMemoryFallback();
 
     const visible = activeFilter === 'all' ? sorted : sorted.filter(c => c.urgency === activeFilter);
@@ -3354,7 +3491,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
       meta.className = 'card-meta';
       const badge = document.createElement('span');
       badge.className = 'due-badge ' + card.urgency;
-      badge.textContent = dueLabelFor(card.dueDate) + (card.dueDate ? ' · ' + card.dueDate : '');
+      badge.textContent = dueLabelFor(card.dueDate) + (card.dueDate ? ' · ' + card.dueDate + (card.dueTime ? ' ' + card.dueTime : '') : '');
       meta.append(badge);
       if (card.amount > 0) {
         const amt = document.createElement('span');
@@ -3375,6 +3512,8 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
       if (card.stripData) {
         const c = document.createElement('canvas');
         c.className = 'strip-canvas';
+        c.title = t('editorEditTitle');
+        c.onclick = () => openEditorForCard(card);
         paintStripCanvas(c, card.stripData);
         article.append(c);
       }
@@ -3387,6 +3526,12 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
 
       const actions = document.createElement('div');
       actions.className = 'card-actions';
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'card-btn edit-btn';
+      editBtn.textContent = t('btnEdit');
+      editBtn.onclick = () => openEditorForCard(card);
 
       const icsBtn = document.createElement('button');
       icsBtn.type = 'button';
@@ -3407,7 +3552,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
       shredBtn.textContent = t('btnShred');
       shredBtn.onclick = () => shredCard(card, slot);
 
-      actions.append(icsBtn, shredBtn);
+      actions.append(editBtn, icsBtn, shredBtn);
       foot.append(ret, actions);
       article.append(foot);
 
@@ -3438,14 +3583,16 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
   };
   el('btnClearAll').onclick = async () => {
     if (!confirm(t('confirmClearAll'))) return;
-    const count = cards.length;
+    const backup = cards.slice();
+    const count = backup.length;
     await SnapDB.clearAllCards();
     cards = [];
     stats.shredded = (stats.shredded || 0) + count;
     SnapDB.safeWriteJSON(STATS_KEY, stats);
+    undoState = count > 0 ? { cards: backup } : null;
     renderTray();
     helpDialog.close();
-    showToast(t('toastCleared'), { duration: 2200 });
+    showToast(t('toastCleared'), { undo: count > 0, keepUndo: count > 0, duration: 5000 });
   };
 
   el('shareTool').onclick = async () => {

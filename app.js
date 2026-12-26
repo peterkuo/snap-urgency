@@ -82,6 +82,7 @@
     el('help').setAttribute('aria-label', t('help'));
     el('close').setAttribute('aria-label', t('close'));
     el('editorClose').setAttribute('aria-label', t('close'));
+    el('btnResetScan')?.setAttribute('aria-label', t('btnResetScan'));
     el('moreApps')?.setAttribute('aria-label', t('moreAppsAria'));
     el('manualBarcodeInput').placeholder = t('manualBarcodePlaceholder');
     for (const node of document.querySelectorAll('[data-text]')) {
@@ -90,9 +91,11 @@
     for (const node of document.querySelectorAll('[data-rich]')) {
       renderRichParagraph(node, t(node.dataset.rich));
     }
-    el('modeBadge').textContent = cameraStream ? t('modeLive') : t('modeDemo');
+    el('modeBadge').textContent = cameraStream ? t('modeLive') : (stageMode === 'photo' ? t('btnUpload') : t('modeDemo'));
     el('btnCamera').textContent = cameraStream ? t('btnStopCamera') : t('btnCamera');
+    el('btnCamera').classList.toggle('primary-chip', Boolean(cameraStream));
     el('prefSound').checked = Boolean(prefs.sound);
+    if (pendingEditor?.isEdit) el('editorHeading').textContent = t('editorEditTitle');
     if (!cameraStream && !pendingEditor && stageMode === 'demo') {
       drawDemoAndScan();
     }
@@ -115,7 +118,16 @@
   };
   window.addEventListener('languagechange', () => { if (!langChoice) applyTranslations(); });
 
-  // Toast helper
+  // Toast helper (Top Layer popover-aware so it stays visible above <dialog>)
+  function hideToast() {
+    const toast = el('toast');
+    if (typeof toast.hidePopover === 'function') {
+      try { toast.hidePopover(); } catch {}
+    }
+    toast.hidden = true;
+    el('toastUndo').hidden = true;
+  }
+
   function showToast(message, opts) {
     clearTimeout(toastTimer);
     const toast = el('toast');
@@ -128,9 +140,11 @@
       undoBtn.hidden = true;
     }
     toast.hidden = false;
+    if (typeof toast.showPopover === 'function') {
+      try { toast.showPopover(); } catch {}
+    }
     toastTimer = setTimeout(() => {
-      toast.hidden = true;
-      undoBtn.hidden = true;
+      hideToast();
       if (undoState && !opts?.keepUndo) {
         undoState = null;
       }
@@ -139,15 +153,16 @@
 
   el('toastUndo').onclick = async () => {
     if (!undoState) return;
-    const restored = undoState.card;
+    const restoredList = undoState.cards || (undoState.card ? [undoState.card] : []);
     undoState = null;
     clearTimeout(toastTimer);
-    el('toast').hidden = true;
-    el('toastUndo').hidden = true;
-    await SnapDB.putCard(restored);
+    hideToast();
+    for (const restored of restoredList) {
+      await SnapDB.putCard(restored);
+    }
     cards = await SnapDB.listCards();
-    if (stats.shredded > 0) {
-      stats.shredded -= 1;
+    if (stats.shredded >= restoredList.length) {
+      stats.shredded -= restoredList.length;
       SnapDB.safeWriteJSON(STATS_KEY, stats);
     }
     renderTray();
@@ -200,8 +215,14 @@
     return formatDateISO(d);
   }
 
+  function syncSampleBar() {
+    el('sampleBar').hidden = stageMode !== 'demo';
+  }
+
   function drawDemoAndScan() {
     stageMode = 'demo';
+    el('stageHint').textContent = t('scanHint');
+    syncSampleBar();
     SnapDemoBills.renderSample(stageCanvas, activeSample, currentLang);
     scanCanvasPixels(stageCanvas, true);
   }
@@ -244,6 +265,7 @@
     if (lastScan.dueDate) parts.push(lastScan.dueDate);
     if (lastScan.amount > 0) parts.push('NT$ ' + lastScan.amount.toLocaleString('en-US'));
     el('scanSummary').textContent = parts.join(' · ') || t('barcodePartial');
+    el('btnResetScan').hidden = !(stageMode === 'camera' && hasAny);
 
     // Highlight suggested urgency shutter button!
     const sug = SnapBarcode39.suggestUrgency(lastScan.dueDate);
@@ -265,8 +287,23 @@
   }
 
   // Live Camera control
-  function stopCamera() {
+  function pauseScanLoop() {
     if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
+  }
+
+  function startScanLoop() {
+    if (!cameraStream || scanTimer) return;
+    scanTimer = setInterval(() => {
+      if (!cameraStream || video.readyState < 2) return;
+      stageCanvas.width = video.videoWidth || 800;
+      stageCanvas.height = video.videoHeight || 500;
+      stageCtx.drawImage(video, 0, 0, stageCanvas.width, stageCanvas.height);
+      scanCanvasPixels(stageCanvas, true);
+    }, 600);
+  }
+
+  function stopCamera() {
+    pauseScanLoop();
     if (cameraStream) {
       for (const track of cameraStream.getTracks()) track.stop();
       cameraStream = null;
@@ -276,6 +313,7 @@
     stageCanvas.hidden = false;
     el('modeBadge').textContent = t('modeDemo');
     el('btnCamera').textContent = t('btnCamera');
+    el('btnCamera').classList.remove('primary-chip');
   }
 
   async function startCamera() {
@@ -292,6 +330,8 @@
       });
       cameraStream = stream;
       stageMode = 'camera';
+      syncSampleBar();
+      el('stageHint').textContent = t('scanHint');
       lastScan = SnapBarcode39.parseTaiwanBill([]);
       updateScanOverlay();
       video.srcObject = stream;
@@ -299,13 +339,8 @@
       stageCanvas.hidden = true;
       el('modeBadge').textContent = t('modeLive');
       el('btnCamera').textContent = t('btnStopCamera');
-      scanTimer = setInterval(() => {
-        if (!cameraStream || video.readyState < 2) return;
-        stageCanvas.width = video.videoWidth || 800;
-        stageCanvas.height = video.videoHeight || 500;
-        stageCtx.drawImage(video, 0, 0, stageCanvas.width, stageCanvas.height);
-        scanCanvasPixels(stageCanvas, true);
-      }, 600);
+      el('btnCamera').classList.add('primary-chip');
+      startScanLoop();
     } catch {
       stopCamera();
       drawDemoAndScan();
@@ -323,13 +358,10 @@
     }
   };
 
-  el('btnScan').onclick = () => {
-    if (cameraStream && video.readyState >= 2) {
-      stageCanvas.width = video.videoWidth || 800;
-      stageCanvas.height = video.videoHeight || 500;
-      stageCtx.drawImage(video, 0, 0, stageCanvas.width, stageCanvas.height);
-    }
-    scanCanvasPixels(stageCanvas, false);
+  el('btnResetScan').onclick = () => {
+    lastScan = SnapBarcode39.parseTaiwanBill([]);
+    updateScanOverlay();
+    showToast(t('toastScanReset'), { duration: 1800 });
   };
 
   // Photo import fallback (re-drawn onto canvas to strip camera EXIF/GPS metadata automatically)
@@ -352,6 +384,8 @@
       stageCtx.drawImage(img, 0, 0, w, h);
       URL.revokeObjectURL(url);
       stageMode = 'photo';
+      syncSampleBar();
+      el('stageHint').textContent = t('scanHint');
       el('modeBadge').textContent = t('btnUpload');
       scanCanvasPixels(stageCanvas, false);
     };
@@ -364,6 +398,7 @@
 
   // Capture frame and open 1-finger focus-strip crop editor
   function openEditorForUrgency(urgency) {
+    pauseScanLoop();
     const snap = document.createElement('canvas');
     if (cameraStream && video.readyState >= 2) {
       snap.width = video.videoWidth || 800;
@@ -382,11 +417,17 @@
       : { x: 0.08, y: 0.30, w: 0.84, h: 0.26 };
 
     pendingEditor = {
+      isEdit: false,
       canvas: snap,
       crop: defaultCrop,
       urgency,
       barcode: { ...bc }
     };
+
+    el('editorHeading').textContent = t('editorTitle');
+    el('cropStageWrap').hidden = false;
+    el('cropHintText').hidden = false;
+    stripPreview.classList.remove('is-zoomed');
 
     // Smart defaults
     const titleFallback = urgency === 'today' ? t('defaultTitleToday')
@@ -407,6 +448,40 @@
     el('manualBarcodeInput').value = [bc.seg1, bc.seg2, bc.seg3].filter(Boolean).join('\n');
     syncEditorUrgencyButtons(urgency);
     renderCropEditor();
+    el('editorDialog').showModal();
+  }
+
+  // Edit an existing tray card & zoom-inspect its saved focus strip
+  function openEditorForCard(card) {
+    pauseScanLoop();
+    const bc = card.barcode ? { ...card.barcode } : SnapBarcode39.parseTaiwanBill([]);
+    pendingEditor = {
+      isEdit: true,
+      existingCard: card,
+      urgency: card.urgency || 'today',
+      barcode: bc
+    };
+
+    el('editorHeading').textContent = t('editorEditTitle');
+    el('cropStageWrap').hidden = true;
+    el('cropHintText').hidden = true;
+    stripPreview.classList.add('is-zoomed');
+
+    if (card.stripData) {
+      paintStripCanvas(stripPreview, card.stripData);
+    } else {
+      stripPreview.width = 480;
+      stripPreview.height = 80;
+      stripCtx.clearRect(0, 0, stripPreview.width, stripPreview.height);
+    }
+
+    el('editTitle').value = card.title || '';
+    el('editAmount').value = card.amount > 0 ? String(card.amount) : '';
+    el('editDate').value = card.dueDate || datePlusDays(0);
+    el('editTime').value = card.dueTime || '18:00';
+    el('editAlarm').value = String(Number.isFinite(Number(card.alarmMinutes)) ? Number(card.alarmMinutes) : 60);
+    el('manualBarcodeInput').value = [bc.seg1, bc.seg2, bc.seg3].filter(Boolean).join('\n');
+    syncEditorUrgencyButtons(pendingEditor.urgency);
     el('editorDialog').showModal();
   }
 
@@ -526,9 +601,14 @@
   };
 
   function closeEditor() {
-    el('editorDialog').close();
+    if (el('editorDialog').open) el('editorDialog').close();
     pendingEditor = null;
+    if (cameraStream) startScanLoop();
   }
+  el('editorDialog').addEventListener('close', () => {
+    pendingEditor = null;
+    if (cameraStream) startScanLoop();
+  });
   el('editorClose').onclick = closeEditor;
   el('btnCancelEdit').onclick = closeEditor;
 
@@ -547,20 +627,23 @@
 
   async function saveCardFromEditor(exportIcsAfter) {
     if (!pendingEditor) return;
-    const stripDataUrl = stripPreview.toDataURL('image/jpeg', 0.78);
+    const prev = pendingEditor.isEdit ? pendingEditor.existingCard : null;
+    const stripDataUrl = prev ? prev.stripData : stripPreview.toDataURL('image/jpeg', 0.78);
     const amountNum = Math.max(0, Math.round(Number(el('editAmount').value) || 0));
+    const rawAlarm = Number(el('editAlarm').value);
+    const alarmMinutes = Number.isFinite(rawAlarm) ? rawAlarm : 60;
     const card = {
-      id: 'c_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+      id: prev ? prev.id : ('c_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6)),
       urgency: pendingEditor.urgency,
       title: (el('editTitle').value || '').trim() || t('defaultBillTitle'),
       amount: amountNum,
       dueDate: el('editDate').value || datePlusDays(0),
       dueTime: el('editTime').value || '18:00',
-      alarmMinutes: Number(el('editAlarm').value) || 60,
+      alarmMinutes,
       barcode: pendingEditor.barcode || null,
       stripData: stripDataUrl,
-      icsExported: Boolean(exportIcsAfter),
-      createdAt: Date.now()
+      icsExported: Boolean(exportIcsAfter || prev?.icsExported),
+      createdAt: prev ? prev.createdAt : Date.now()
     };
 
     await SnapDB.putCard(card);
@@ -694,7 +777,8 @@
     el('cntSoon').textContent = String(cntSoon);
     el('cntWeek').textContent = String(cntWeek);
     el('shredCount').textContent = String(stats.shredded || 0);
-    el('btnExportAll').disabled = sorted.length === 0;
+    el('btnExportAll').hidden = sorted.length < 2;
+    el('btnExportAll').disabled = sorted.length < 2;
     el('memoryBanner').hidden = !SnapDB.isMemoryFallback();
 
     const visible = activeFilter === 'all' ? sorted : sorted.filter(c => c.urgency === activeFilter);
@@ -726,7 +810,7 @@
       meta.className = 'card-meta';
       const badge = document.createElement('span');
       badge.className = 'due-badge ' + card.urgency;
-      badge.textContent = dueLabelFor(card.dueDate) + (card.dueDate ? ' · ' + card.dueDate : '');
+      badge.textContent = dueLabelFor(card.dueDate) + (card.dueDate ? ' · ' + card.dueDate + (card.dueTime ? ' ' + card.dueTime : '') : '');
       meta.append(badge);
       if (card.amount > 0) {
         const amt = document.createElement('span');
@@ -747,6 +831,8 @@
       if (card.stripData) {
         const c = document.createElement('canvas');
         c.className = 'strip-canvas';
+        c.title = t('editorEditTitle');
+        c.onclick = () => openEditorForCard(card);
         paintStripCanvas(c, card.stripData);
         article.append(c);
       }
@@ -759,6 +845,12 @@
 
       const actions = document.createElement('div');
       actions.className = 'card-actions';
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'card-btn edit-btn';
+      editBtn.textContent = t('btnEdit');
+      editBtn.onclick = () => openEditorForCard(card);
 
       const icsBtn = document.createElement('button');
       icsBtn.type = 'button';
@@ -779,7 +871,7 @@
       shredBtn.textContent = t('btnShred');
       shredBtn.onclick = () => shredCard(card, slot);
 
-      actions.append(icsBtn, shredBtn);
+      actions.append(editBtn, icsBtn, shredBtn);
       foot.append(ret, actions);
       article.append(foot);
 
@@ -810,14 +902,16 @@
   };
   el('btnClearAll').onclick = async () => {
     if (!confirm(t('confirmClearAll'))) return;
-    const count = cards.length;
+    const backup = cards.slice();
+    const count = backup.length;
     await SnapDB.clearAllCards();
     cards = [];
     stats.shredded = (stats.shredded || 0) + count;
     SnapDB.safeWriteJSON(STATS_KEY, stats);
+    undoState = count > 0 ? { cards: backup } : null;
     renderTray();
     helpDialog.close();
-    showToast(t('toastCleared'), { duration: 2200 });
+    showToast(t('toastCleared'), { undo: count > 0, keepUndo: count > 0, duration: 5000 });
   };
 
   el('shareTool').onclick = async () => {

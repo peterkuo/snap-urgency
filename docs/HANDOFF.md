@@ -13,7 +13,7 @@
 - **R037 清單入口**：已支援 `from=webApps` 自動切入 `browser` 快取並維持獨立安裝版隔離。
 - **R042 署名與連結**：頁首純文字不可點擊 `v001 · Beta by TaiOne`；「？」底部具 `target="_blank" rel="noopener noreferrer"` 原生連結指向公開目錄 `https://peterkuo.github.io/webApps/`。
 - **R053 分享配置**：個人隱私型工具，分享按鈕置於「？」說明頁頂端，僅分享乾淨公開網址，絕不夾帶帳單資料。
-- **Beta 標記**：`version.js` 固定為 `v001`；畫面顯示 `v001 · Beta`，公開清單標記 `data-beta`。其餘 15 語系之工具專屬說明文字暫以英文備援（基礎套件文案與工具名稱皆已提供 18 語系在地化），待轉正前補齊全在地化精修。
+- **Beta 標記**：`version.js` 目前為 `v002`（畫面顯示 `v002 · Beta`，公開清單標記 `data-beta`）。其餘 15 語系之工具專屬說明文字暫以英文備援（基礎套件文案與工具名稱皆已提供 18 語系在地化），待轉正前補齊全在地化精修。
 
 ## 檔案分工、資料保存、版本與快取機制
 
@@ -27,7 +27,7 @@
 
 ## 單檔離線版與授權
 
-- `offline.html` 由 `node tools/prepare-preview.mjs` / `node tools/offline.mjs` 產出，與原始碼一致，內含完整 MIT `LICENSE` 與 `const RELEASE = 'v001';`，可由 `file://` 獨立開啟，不含統計、Service Worker 或外部依賴。
+- `offline.html` 由 `node tools/prepare-preview.mjs` / `node tools/offline.mjs` 產出，與原始碼一致，內含完整 MIT `LICENSE` 與 `const RELEASE = 'v002';`，可由 `file://` 獨立開啟，不含統計、Service Worker 或外部依賴。
 - 詳見 `docs/RIGHTS.md`。
 
 ## 本機預覽、測試、建置及發布指令
@@ -42,7 +42,19 @@ node tools/publish.mjs
 
 ## 已測項目與結果、實機待測項目
 
-### 已通過（自動化＋無頭 Edge 實測）
+### 已通過（v002 修繕驗證 · 2026-12-26）
+- **本次依 `docs/REVIEW.md` 修繕摘要（`v002`）**：
+  1. **關鍵 Bug 修復**：修正 `saveCardFromEditor` 中 `alarmMinutes: 0`（準時提醒）被 `|| 60` 覆蓋之 Bug（並於 `tools/verify.mjs` 補上 `-PT0M` 回歸測試）；修正 `.strip-canvas` 與 `#stripPreview` 強制拉寬導致重點條縱向壓扁失真；開啟 `#editorDialog` 時暫停相機 `scanTimer`、關閉（含 `Esc`）時自動恢復；切換樣本／匯入照片／開啟相機時復原 `#stageHint`。
+  2. **主頁減法、去工程腔與手機首屏優化**：移除冗餘 `#btnScan`；弱化 `#btnCamera` 預設色讓三顆快門成為唯一彩色焦點；`#sampleBar` 改單行橫滑並於相機／照片模式自動收折，手機版 `.stage-frame` 改 `16/9` 並縮減頂部留白讓 `.tray-panel` 於首屏露頭；`#btnExportAll` 僅於卡片 ≥ 2 張時顯示；去工程師腔（`VALARM` → 行事曆提前提醒、`S1/S2/S3` → 日期碼／帳號碼／金額碼、主頁副標點出台灣三段條碼免上傳）。
+  3. **卡片編修、相機連掃清零與 Top Layer Toast**：新增卡片「編輯」鈕與點擊重點條放大檢視（原地更新原卡 `id`，副標一併顯示 `dueTime`）；相機掃描列補上 `#btnResetScan`（`×`）清空 `lastScan` 防串單；`#toast` 改用 `popover="manual"` 落實 R098 Top Layer 顯示；全清鍵支援 5 秒 Undo（R099）。
+- **自動化驗收結果**：
+  1. `node tools/prepare-preview.mjs`：`v002` 編版並重建 `offline.html`。
+  2. `node --check *.js`：全部通過。
+  3. `node --test tools/verify.mjs`：**20/20 PASS**。
+  4. `node C:\projects\webApp\webapp-kit\tools\stability-lint.mjs snap-urgency`：**0 error(s), 0 warn(s)**。
+  5. `node C:\projects\webApp\webapp-kit\tools\stability-smoke.mjs snap-urgency`：**5/5 gates PASS**。
+
+### 過往已通過（v001 初版自動化＋無頭 Edge 實測）
 1. `node --check *.js`：全部 JS 語法通過。
 2. `node --test tools/verify.mjs`：**20/20 PASS**（含 18 語系鍵完整性、離線單檔一致性、R037 `from=webApps` 快取隔離、GoatCounter 隱私隔離、零重複 id、零孤兒互動控件、Code 39 像素往返解碼、RFC 5545 UTF-8 75-byte 折行＋`VALARM`、14 天冷宮清理）。
 3. **無頭 Microsoft Edge CDP 端對端驗證**：

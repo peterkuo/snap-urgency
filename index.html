@@ -38,7 +38,7 @@
       <div class="brand">
         <strong id="appTitle">SnapUrgency</strong>
         <span class="meta-line" dir="ltr">
-          <small id="version">v001 · Beta</small>
+          <small id="version">v002 · Beta</small>
           <span class="byline">by TaiOne</span>
         </span>
       </div>
@@ -57,19 +57,19 @@
           <span id="modeBadge" class="mode-badge" data-text="modeDemo">Demo mode</span>
           <div id="scanOverlay" class="scan-overlay" hidden>
             <div class="seg-pills" dir="ltr">
-              <span id="segPill1" class="seg-pill" data-text="segBadge1">S1</span>
-              <span id="segPill2" class="seg-pill" data-text="segBadge2">S2</span>
-              <span id="segPill3" class="seg-pill" data-text="segBadge3">S3</span>
+              <span id="segPill1" class="seg-pill" data-text="segBadge1">Date</span>
+              <span id="segPill2" class="seg-pill" data-text="segBadge2">Acct</span>
+              <span id="segPill3" class="seg-pill" data-text="segBadge3">Amt</span>
             </div>
             <span id="scanSummary" class="scan-summary"></span>
+            <button id="btnResetScan" type="button" class="scan-reset-btn" aria-label="Rescan" hidden>×</button>
           </div>
         </div>
 
-        <p id="stageHint" class="stage-hint" data-text="scanHint">Point at a Taiwan 3-segment Code 39 bill barcode or snap any paper slip.</p>
+        <p id="stageHint" class="stage-hint" data-text="scanHint">Local Taiwan 3-segment bill scanner (zero upload) — or snap any paper deadline.</p>
 
         <div class="stage-actions">
-          <button id="btnCamera" type="button" class="chip-btn primary-chip" data-text="btnCamera">Open camera</button>
-          <button id="btnScan" type="button" class="chip-btn" data-text="btnScan">Scan barcode</button>
+          <button id="btnCamera" type="button" class="chip-btn" data-text="btnCamera">Open camera</button>
           <label class="chip-btn file-chip" for="photoInput">
             <span data-text="btnUpload">Import photo</span>
             <input id="photoInput" type="file" accept="image/*" capture="environment">
@@ -107,7 +107,7 @@
           <h2 id="trayHeading" data-text="trayTitle">Urgency Tray</h2>
           <div class="tray-stats">
             <span class="shred-stat"><span data-text="shreddedCount">Shredded</span> <bdi id="shredCount" dir="ltr">0</bdi></span>
-            <button id="btnExportAll" type="button" class="ghost-btn" data-text="exportAll" disabled>Export all .ics</button>
+            <button id="btnExportAll" type="button" class="ghost-btn" data-text="exportAll" hidden>Export all .ics</button>
           </div>
         </div>
 
@@ -136,10 +136,10 @@
       <button id="editorClose" type="button" aria-label="Close">×</button>
     </form>
 
-    <div class="crop-stage">
+    <div id="cropStageWrap" class="crop-stage">
       <canvas id="cropCanvas" width="800" height="500"></canvas>
     </div>
-    <p class="field-hint" data-text="cropHint">Drag inside the box or its corner handle to keep only the key line (no OCR needed).</p>
+    <p id="cropHintText" class="field-hint" data-text="cropHint">Drag inside the box or its corner handle to keep only the key line (no OCR needed).</p>
 
     <div class="preview-strip-wrap">
       <span class="field-label" data-text="stripPreviewLabel">Saved focus strip</span>
@@ -170,7 +170,7 @@
         <input id="editTime" type="time">
       </label>
       <label class="field">
-        <span data-text="fieldAlarm">Calendar alarm (VALARM)</span>
+        <span data-text="fieldAlarm">Calendar reminder</span>
         <select id="editAlarm">
           <option value="0" data-text="alarm0">At deadline</option>
           <option value="30" data-text="alarm30">30 min before</option>
@@ -189,7 +189,7 @@
     <div class="editor-actions">
       <button id="btnCancelEdit" type="button" class="chip-btn" data-text="btnCancel">Cancel</button>
       <button id="btnSaveOnly" type="button" class="chip-btn" data-text="btnSaveOnly">Save to tray</button>
-      <button id="btnSaveICS" type="button" class="chip-btn primary-action" data-text="btnSaveICS">Save &amp; export .ics</button>
+      <button id="btnSaveICS" type="button" class="chip-btn primary-action" data-text="btnSaveICS">Save &amp; calendar (.ics)</button>
     </div>
   </dialog>
 
@@ -249,7 +249,7 @@
     </footer>
   </dialog>
 
-  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+  <div id="toast" class="toast" role="status" aria-live="polite" popover="manual" hidden>
     <span id="toastMsg"></span>
     <button id="toastUndo" type="button" data-text="btnUndo" hidden>Undo</button>
   </div>

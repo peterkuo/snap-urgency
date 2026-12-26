@@ -362,6 +362,11 @@ test('RFC 5545 .ics generator produces CRLF, folded UTF-8 lines, and VALARM', ()
     assert.ok(Buffer.byteLength(line, 'utf8') <= 75, 'RFC 5545 line exceeds 75 bytes: ' + line);
   }
   assert.ok(!out.includes('data:image'), 'ICS must never embed raw images');
+
+  // Verify 0-minute ("At deadline") alarm is preserved as -PT0M, never coerced to 60m.
+  const zeroOut = ics.generateICS({ ...sample, alarmMinutes: 0 }, { calendarName: 'SnapUrgency', now: new Date('2026-12-25T00:00:00Z') });
+  assert.match(zeroOut, /TRIGGER:-PT0M\r\n/);
+  assert.doesNotMatch(read('app.js'), /Number\(el\('editAlarm'\)\.value\)\s*\|\|\s*60/);
 });
 
 test('14-day cold storage purge deletes expired cards and keeps fresh cards', async () => {
